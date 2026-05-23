@@ -61,7 +61,7 @@ Dự án được phát triển bằng ngôn ngữ **Java** với các công ngh
 
 ---
 
-## ⚙Cài đặt & Sử dụng
+## Cài đặt & Sử dụng
 
 ### Yêu cầu hệ thống
 - Android SDK 26 (Android 8.0) trở lên.
