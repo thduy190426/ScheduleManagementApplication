@@ -2,52 +2,52 @@ package com.example.schedulemanager.activities;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
-import android.widget.Button;
-
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.schedulemanager.R;
+import com.example.schedulemanager.databinding.ActivityOnboardingBinding;
 import com.example.schedulemanager.utils.PreferenceManager;
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 
 public class OnboardingActivity extends BaseActivity {
 
     private static final String TAG = "OnboardingActivity";
-
-    private TextInputLayout nameInputLayout;
-    private TextInputEditText nameEditText;
-    private Button getStartedButton;
+    private ActivityOnboardingBinding binding;
     private PreferenceManager prefManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_onboarding);
+        binding = ActivityOnboardingBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
         prefManager = new PreferenceManager(this);
 
-        nameInputLayout = findViewById(R.id.nameInputLayout);
-        nameEditText = findViewById(R.id.nameEditText);
-        getStartedButton = findViewById(R.id.getStartedButton);
+        binding.nameEditText.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
-        getStartedButton.setOnClickListener(v -> {
-            String name = nameEditText.getText().toString().trim();
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                binding.nameInputLayout.setError(null);
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {}
+        });
+
+        binding.getStartedButton.setOnClickListener(v -> {
+            String name = binding.nameEditText.getText().toString().trim();
             if (name.isEmpty()) {
-                nameInputLayout.setError(getString(R.string.name_required));
+                binding.nameInputLayout.setError(getString(R.string.name_required));
+                binding.nameEditText.requestFocus();
             } else {
                 prefManager.setUserName(name);
-                prefManager.setFirstLaunch(false);
-                navigateToMain();
+                navigateToPermissions();
             }
         });
     }
 
-    private void navigateToMain() {
-        Intent intent = new Intent(this, MainActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    private void navigateToPermissions() {
+        Intent intent = new Intent(this, PermissionActivity.class);
         startActivity(intent);
-        finish();
     }
 }

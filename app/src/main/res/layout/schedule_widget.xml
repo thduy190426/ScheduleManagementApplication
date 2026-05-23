@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
@@ -9,24 +10,29 @@
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="4dp">
+        android:padding="8dp"
+        android:background="@drawable/bg_widget_header">
 
         <TextView
             android:id="@+id/widget_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/app_name"
+            android:text="@string/tab_today"
             android:textColor="@color/white"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_centerVertical="true" />
 
         <ImageView
             android:id="@+id/widget_refresh"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:layout_alignParentEnd="true"
             android:src="@android:drawable/stat_notify_sync"
-            android:contentDescription="Refresh" />
+            android:padding="4dp"
+            android:layout_centerVertical="true"
+            android:contentDescription="Refresh"
+            android:tint="@color/white" />
     </RelativeLayout>
 
     <ListView
@@ -42,7 +48,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:text="@string/no_schedules"
-        android:textColor="@color/white"
+        android:textColor="@color/text_secondary"
         android:visibility="gone" />
 
 </LinearLayout>

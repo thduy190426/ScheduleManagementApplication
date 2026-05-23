@@ -1,11 +1,13 @@
 package com.example.schedulemanager.activities;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.schedulemanager.R;
 import com.example.schedulemanager.utils.LocaleHelper;
 
 public abstract class BaseActivity extends AppCompatActivity {
@@ -17,22 +19,29 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        if (savedInstanceState != null) {
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            setWindowAnimations();
+        } else if (savedInstanceState != null) {
+            overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
         }
         super.onCreate(savedInstanceState);
     }
 
+    private void setWindowAnimations() {
+        overridePendingTransition(R.anim.slide_in_right, R.anim.fade_out);
+    }
+
     @Override
     public void recreate() {
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
         super.recreate();
     }
     
     @Override
     public void finish() {
         super.finish();
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        overridePendingTransition(R.anim.fade_in, R.anim.slide_out_left);
     }
 
     @Override

@@ -6,34 +6,32 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import androidx.appcompat.app.AppCompatActivity;
-
-import com.example.schedulemanager.R;
+import com.example.schedulemanager.databinding.ActivitySplashBinding;
 import com.example.schedulemanager.utils.PreferenceManager;
 
 public class SplashActivity extends BaseActivity {
 
     private static final String TAG = "SplashActivity";
     private static final int SPLASH_DELAY = 2000;
+    private ActivitySplashBinding binding;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_splash);
+        binding = ActivitySplashBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         Log.d(TAG, "onCreate");
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             PreferenceManager prefManager = new PreferenceManager(this);
             Intent intent;
-            
-            // Check for App Shortcuts
+
             String action = getIntent().getAction();
             boolean isShortcut = "android.intent.action.VIEW".equals(action);
             
             if (prefManager.isFirstLaunch()) {
                 intent = new Intent(SplashActivity.this, OnboardingActivity.class);
             } else if (prefManager.isPinLockEnabled() && !prefManager.getAppPin().isEmpty()) {
-                prefManager.setPinLockEnabled(false);
                 intent = new Intent(SplashActivity.this, PinLockActivity.class);
                 intent.putExtra(PinLockActivity.EXTRA_MODE, PinLockActivity.MODE_UNLOCK);
                 if (isShortcut) {

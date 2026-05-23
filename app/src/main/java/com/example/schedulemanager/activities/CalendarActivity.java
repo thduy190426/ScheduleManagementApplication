@@ -4,10 +4,10 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
-import android.widget.CalendarView;
-import android.widget.TextView;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.widget.NumberPicker;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
@@ -15,15 +15,15 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.schedulemanager.R;
 import com.example.schedulemanager.adapters.ScheduleAdapter;
 import com.example.schedulemanager.database.DatabaseHelper;
+import com.example.schedulemanager.databinding.ActivityCalendarBinding;
 import com.example.schedulemanager.models.Schedule;
 import com.example.schedulemanager.utils.IntentKeys;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.prolificinteractive.materialcalendarview.CalendarDay;
 import com.prolificinteractive.materialcalendarview.DayViewDecorator;
 import com.prolificinteractive.materialcalendarview.DayViewFacade;
-import com.prolificinteractive.materialcalendarview.MaterialCalendarView;
-import com.prolificinteractive.materialcalendarview.OnDateSelectedListener;
 import com.prolificinteractive.materialcalendarview.spans.DotSpan;
 
 import org.threeten.bp.LocalDate;
@@ -43,29 +43,35 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
 
     private static final String TAG = "CalendarActivity";
 
-    private MaterialCalendarView calendarView;
-    private RecyclerView recyclerView;
-    private TextView tvEmpty;
+    private ActivityCalendarBinding binding;
     private ScheduleAdapter adapter;
     private DatabaseHelper dbHelper;
     private String selectedDate;
 
+    private final androidx.activity.result.ActivityResultLauncher<Intent> addScheduleLauncher =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    loadSchedulesForDate(selectedDate);
+                    highlightDatesWithSchedules();
+                }
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_calendar);
+        binding = ActivityCalendarBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
-        androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
+        setSupportActionBar(binding.toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
-            if (toolbar.getNavigationIcon() != null) {
-                toolbar.getNavigationIcon().setTint(getResources().getColor(R.color.white));
+            if (binding.toolbar.getNavigationIcon() != null) {
+                binding.toolbar.getNavigationIcon().setTint(androidx.core.content.ContextCompat.getColor(this, R.color.white));
             }
         }
 
-        toolbar.setNavigationOnClickListener(v -> {
+        binding.toolbar.setNavigationOnClickListener(v -> {
             Intent intent = new Intent(this, MainActivity.class);
             intent.putExtra("OPEN_DRAWER", true);
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -73,7 +79,7 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
             finish();
         });
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main_layout), (v, windowInsets) -> {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout, (v, windowInsets) -> {
             var insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return WindowInsetsCompat.CONSUMED;
@@ -81,16 +87,12 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
 
         dbHelper = DatabaseHelper.getInstance(this);
 
-        calendarView = findViewById(R.id.calendarView);
-        recyclerView = findViewById(R.id.recyclerView);
-        tvEmpty = findViewById(R.id.tvEmpty);
-
         adapter = new ScheduleAdapter(this);
-        recyclerView.setAdapter(adapter);
+        binding.recyclerView.setAdapter(adapter);
 
         setupSwipeToDelete();
 
-        calendarView.setOnDateChangedListener((widget, date, selected) -> {
+        binding.calendarView.setOnDateChangedListener((widget, date, selected) -> {
             selectedDate = String.format(Locale.getDefault(), "%04d-%02d-%02d", 
                     date.getYear(), date.getMonth(), date.getDay());
             loadSchedulesForDate(selectedDate);
@@ -102,13 +104,71 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
                 calendar.get(Calendar.MONTH) + 1,
                 calendar.get(Calendar.DAY_OF_MONTH));
         
-        calendarView.setSelectedDate(LocalDate.now());
+        binding.calendarView.setSelectedDate(LocalDate.now());
         loadSchedulesForDate(selectedDate);
         highlightDatesWithSchedules();
+
+        binding.calendarView.setOnDateLongClickListener((widget, date) -> {
+            String clickedDate = String.format(Locale.getDefault(), "%04d-%02d-%02d",
+                    date.getYear(), date.getMonth(), date.getDay());
+            Intent intent = new Intent(this, AddEditScheduleActivity.class);
+            intent.putExtra(IntentKeys.EXTRA_INITIAL_DATE, clickedDate);
+            addScheduleLauncher.launch(intent);
+        });
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.calendar_menu, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_jump_to_date) {
+            showMonthYearPickerDialog();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void showMonthYearPickerDialog() {
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_month_year_picker, null);
+        NumberPicker monthPicker = dialogView.findViewById(R.id.monthPicker);
+        NumberPicker yearPicker = dialogView.findViewById(R.id.yearPicker);
+
+        CalendarDay current = binding.calendarView.getCurrentDate();
+        
+        monthPicker.setMinValue(1);
+        monthPicker.setMaxValue(12);
+        monthPicker.setValue(current.getMonth());
+        
+        String[] months = new String[12];
+        java.text.DateFormatSymbols dfs = new java.text.DateFormatSymbols(Locale.getDefault());
+        String[] shortMonths = dfs.getShortMonths();
+        for (int i = 0; i < 12; i++) {
+            months[i] = shortMonths[i];
+        }
+        monthPicker.setDisplayedValues(months);
+
+        int currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        yearPicker.setMinValue(currentYear - 20);
+        yearPicker.setMaxValue(currentYear + 50);
+        yearPicker.setValue(current.getYear());
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.select_month_year)
+                .setView(dialogView)
+                .setPositiveButton(R.string.ok, (dialog, which) -> {
+                    CalendarDay newDate = CalendarDay.from(yearPicker.getValue(), monthPicker.getValue(), 1);
+                    binding.calendarView.setCurrentDate(newDate);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void highlightDatesWithSchedules() {
-        calendarView.removeDecorators();
+        binding.calendarView.removeDecorators();
         
         List<String> dateStrings = dbHelper.getDatesWithSchedules();
         List<CalendarDay> calendarDays = new ArrayList<>();
@@ -123,7 +183,7 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
                 Log.e(TAG, "Error parsing date: " + dateStr, e);
             }
         }
-        calendarView.addDecorator(new EventDecorator(getResources().getColor(R.color.primary), calendarDays));
+        binding.calendarView.addDecorator(new EventDecorator(androidx.core.content.ContextCompat.getColor(this, R.color.calendar_selection), calendarDays));
     }
 
     private class EventDecorator implements DayViewDecorator {
@@ -153,8 +213,8 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
             
             @Override
             public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
-                int fromPosition = viewHolder.getAdapterPosition();
-                int toPosition = target.getAdapterPosition();
+                int fromPosition = viewHolder.getBindingAdapterPosition();
+                int toPosition = target.getBindingAdapterPosition();
                 
                 adapter.moveItem(fromPosition, toPosition);
                 return true;
@@ -162,27 +222,22 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
 
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                int position = viewHolder.getAdapterPosition();
+                int position = viewHolder.getBindingAdapterPosition();
                 Schedule schedule = adapter.getCurrentList().get(position);
 
                 dbHelper.deleteSchedule(schedule.getId());
                 loadSchedulesForDate(selectedDate);
                 highlightDatesWithSchedules();
 
-                Snackbar.make(recyclerView, R.string.schedule_deleted, Snackbar.LENGTH_LONG)
+                Snackbar.make(binding.recyclerView, R.string.schedule_deleted, Snackbar.LENGTH_LONG)
                         .setAction(R.string.undo, v -> {
                             dbHelper.addSchedule(schedule);
                             loadSchedulesForDate(selectedDate);
                             highlightDatesWithSchedules();
                         }).show();
             }
-
-            @Override
-            public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-                super.clearView(recyclerView, viewHolder);
-            }
         });
-        itemTouchHelper.attachToRecyclerView(recyclerView);
+        itemTouchHelper.attachToRecyclerView(binding.recyclerView);
     }
 
     @Override
@@ -195,7 +250,7 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
     private void loadSchedulesForDate(String date) {
         List<Schedule> schedules = dbHelper.getSchedulesByDate(date);
         adapter.submitList(schedules);
-        tvEmpty.setVisibility(schedules.isEmpty() ? View.VISIBLE : View.GONE);
+        binding.tvEmpty.setVisibility(schedules.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -210,8 +265,8 @@ public class CalendarActivity extends BaseActivity implements ScheduleAdapter.On
 
     @Override
     public void onScheduleCheckChanged(Schedule schedule, boolean isChecked) {
-        new Thread(() -> {
+        com.example.schedulemanager.utils.AppExecutors.getInstance().diskIO().execute(() -> {
             dbHelper.updateSchedule(schedule);
-        }).start();
+        });
     }
 }

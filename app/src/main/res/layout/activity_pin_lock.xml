@@ -65,6 +65,22 @@
             android:layout_height="16dp"
             android:layout_margin="8dp"
             android:background="@drawable/pin_dot_empty" />
+
+        <View
+            android:id="@+id/dot5"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_margin="8dp"
+            android:background="@drawable/pin_dot_empty"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/dot6"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_margin="8dp"
+            android:background="@drawable/pin_dot_empty"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout

@@ -4,45 +4,42 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.widget.Toolbar;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.schedulemanager.R;
 import com.example.schedulemanager.adapters.ScheduleAdapter;
-import com.example.schedulemanager.database.DatabaseHelper;
+import com.example.schedulemanager.databinding.ActivityTrashBinding;
 import com.example.schedulemanager.models.Schedule;
-
-import java.util.List;
+import com.example.schedulemanager.utils.WidgetUtils;
+import com.example.schedulemanager.viewmodels.ScheduleViewModel;
 
 public class TrashActivity extends BaseActivity {
 
-    private RecyclerView recyclerView;
+    private ActivityTrashBinding binding;
     private ScheduleAdapter adapter;
-    private DatabaseHelper dbHelper;
-    private TextView tvEmpty;
+    private ScheduleViewModel viewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_trash);
+        binding = ActivityTrashBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
+        setSupportActionBar(binding.toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setTitle(R.string.nav_trash);
-            if (toolbar.getNavigationIcon() != null) {
-                toolbar.getNavigationIcon().setTint(getResources().getColor(R.color.white));
+            if (binding.toolbar.getNavigationIcon() != null) {
+                binding.toolbar.getNavigationIcon().setTint(getResources().getColor(R.color.white));
             }
         }
 
-        toolbar.setNavigationOnClickListener(v -> {
+        binding.toolbar.setNavigationOnClickListener(v -> {
             Intent intent = new Intent(this, MainActivity.class);
             intent.putExtra("OPEN_DRAWER", true);
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -50,11 +47,11 @@ public class TrashActivity extends BaseActivity {
             finish();
         });
 
-        dbHelper = DatabaseHelper.getInstance(this);
-        recyclerView = findViewById(R.id.recyclerViewTrash);
-        tvEmpty = findViewById(R.id.tvEmptyTrash);
+        viewModel = new ViewModelProvider(this).get(ScheduleViewModel.class);
 
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        binding.btnClearAllTrash.setOnClickListener(v -> showClearAllConfirm());
+
+        binding.recyclerViewTrash.setLayoutManager(new LinearLayoutManager(this));
         
         adapter = new ScheduleAdapter(new ScheduleAdapter.OnScheduleClickListener() {
             @Override
@@ -63,7 +60,7 @@ public class TrashActivity extends BaseActivity {
 
             @Override
             public void onScheduleCheckChanged(Schedule schedule, boolean isChecked) {
-                loadTrashSchedules(); 
+                viewModel.loadTrashSchedules();
             }
 
             @Override
@@ -72,20 +69,40 @@ public class TrashActivity extends BaseActivity {
             }
         });
         
-        recyclerView.setAdapter(adapter);
-        loadTrashSchedules();
+        binding.recyclerViewTrash.setAdapter(adapter);
+
+        setupObservers();
+        viewModel.loadTrashSchedules();
     }
 
-    private void loadTrashSchedules() {
-        List<Schedule> trashList = dbHelper.getTrashSchedules();
-        if (trashList.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
-            recyclerView.setVisibility(View.GONE);
-        } else {
-            tvEmpty.setVisibility(View.GONE);
-            recyclerView.setVisibility(View.VISIBLE);
-            adapter.submitList(trashList);
-        }
+    private void setupObservers() {
+        viewModel.getTrashSchedules().observe(this, trashList -> {
+            if (trashList.isEmpty()) {
+                binding.tvEmptyTrash.setVisibility(View.VISIBLE);
+                binding.recyclerViewTrash.setVisibility(View.GONE);
+                binding.cardTrashInfo.setVisibility(View.GONE);
+                binding.btnClearAllTrash.setVisibility(View.GONE);
+            } else {
+                binding.tvEmptyTrash.setVisibility(View.GONE);
+                binding.recyclerViewTrash.setVisibility(View.VISIBLE);
+                binding.cardTrashInfo.setVisibility(View.VISIBLE);
+                binding.btnClearAllTrash.setVisibility(View.VISIBLE);
+                adapter.submitList(trashList);
+            }
+        });
+    }
+
+    private void showClearAllConfirm() {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.clear_all_trash)
+                .setMessage(R.string.clear_all_trash_confirm)
+                .setPositiveButton(R.string.delete, (dialog, which) -> {
+                    viewModel.clearAllTrash();
+                    WidgetUtils.updateWidget(this);
+                    Toast.makeText(this, R.string.trash_cleared_success, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void showTrashOptions(Schedule schedule) {
@@ -94,9 +111,9 @@ public class TrashActivity extends BaseActivity {
                 .setTitle(schedule.getTitle())
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
-                        dbHelper.restoreSchedule(schedule.getId());
+                        viewModel.restoreSchedule(schedule);
+                        WidgetUtils.updateWidget(this);
                         Toast.makeText(this, R.string.restore_success, Toast.LENGTH_SHORT).show();
-                        loadTrashSchedules();
                     } else {
                         showDeleteForeverConfirm(schedule);
                     }
@@ -109,8 +126,8 @@ public class TrashActivity extends BaseActivity {
                 .setTitle(R.string.delete_permanently)
                 .setMessage(R.string.delete_forever_confirm)
                 .setPositiveButton(R.string.yes, (dialog, which) -> {
-                    dbHelper.deleteForever(schedule.getId());
-                    loadTrashSchedules();
+                    viewModel.deleteForever(schedule);
+                    WidgetUtils.updateWidget(this);
                 })
                 .setNegativeButton(R.string.no, null)
                 .show();

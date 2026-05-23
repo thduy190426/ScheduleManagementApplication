@@ -61,4 +61,17 @@ public class SubTask implements Parcelable {
 
     public boolean isCompleted() { return isCompleted; }
     public void setCompleted(boolean completed) { isCompleted = completed; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        SubTask subTask = (SubTask) o;
+        return id == subTask.id && scheduleId == subTask.scheduleId && isCompleted == subTask.isCompleted && java.util.Objects.equals(title, subTask.title);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(id, scheduleId, title, isCompleted);
+    }
 }

@@ -5,14 +5,13 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
-import android.widget.Button;
-import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.schedulemanager.R;
+import com.example.schedulemanager.databinding.ActivityBackupBinding;
+import com.example.schedulemanager.utils.AppExecutors;
 import com.example.schedulemanager.utils.BackupManager;
 import com.example.schedulemanager.utils.DateTimeUtils;
 import com.example.schedulemanager.utils.PreferenceManager;
@@ -28,9 +27,7 @@ import java.util.stream.Collectors;
 public class BackupActivity extends BaseActivity {
 
     private static final String TAG = "BackupActivity";
-
-    private TextView tvLastBackup;
-    private Button btnExport, btnImport;
+    private ActivityBackupBinding binding;
     private BackupManager backupManager;
     private PreferenceManager prefManager;
 
@@ -57,22 +54,18 @@ public class BackupActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_backup);
+        binding = ActivityBackupBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
-        androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        toolbar.setNavigationOnClickListener(v -> finish());
+        setSupportActionBar(binding.toolbar);
+        binding.toolbar.setNavigationOnClickListener(v -> finish());
 
         backupManager = new BackupManager(this);
         prefManager = new PreferenceManager(this);
 
-        tvLastBackup = findViewById(R.id.tvLastBackup);
-        btnExport = findViewById(R.id.btnExport);
-        btnImport = findViewById(R.id.btnImport);
-
         updateLastBackupText();
 
-        btnExport.setOnClickListener(v -> {
+        binding.btnExport.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/json");
@@ -80,7 +73,7 @@ public class BackupActivity extends BaseActivity {
             exportLauncher.launch(intent);
         });
 
-        btnImport.setOnClickListener(v -> {
+        binding.btnImport.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/json");
@@ -91,44 +84,62 @@ public class BackupActivity extends BaseActivity {
     private void updateLastBackupText() {
         String lastBackup = prefManager.getLastOpenedDate();
         if (lastBackup.isEmpty()) {
-            tvLastBackup.setText(getString(R.string.last_backup, getString(R.string.backup_never)));
+            binding.tvLastBackup.setText(getString(R.string.last_backup, getString(R.string.backup_never)));
         } else {
-            tvLastBackup.setText(getString(R.string.last_backup, lastBackup));
+            binding.tvLastBackup.setText(getString(R.string.last_backup, lastBackup));
         }
     }
 
     private void handleExport(Uri uri) {
-        try {
-            String json = backupManager.exportToJSON();
-            try (OutputStream outputStream = getContentResolver().openOutputStream(uri)) {
-                if (outputStream != null) {
-                    outputStream.write(json.getBytes());
-                } else {
-                    throw new IOException("Failed to open output stream");
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            try {
+                String json = backupManager.exportToJSON();
+                try (OutputStream outputStream = getContentResolver().openOutputStream(uri)) {
+                    if (outputStream != null) {
+                        outputStream.write(json.getBytes());
+                    } else {
+                        throw new IOException("Failed to open output stream");
+                    }
                 }
+                
+                String now = DateTimeUtils.getCurrentDateTime(this);
+                
+                AppExecutors.getInstance().mainThread().execute(() -> {
+                    prefManager.setLastOpenedDate(now);
+                    updateLastBackupText();
+                    Snackbar.make(binding.btnExport, R.string.backup_success, Snackbar.LENGTH_LONG).show();
+                    com.example.schedulemanager.utils.NotificationHelper.showBackupSuccessNotification(this, getString(R.string.backup_success));
+                });
+            } catch (IOException e) {
+                Log.e(TAG, "Export failed", e);
+                AppExecutors.getInstance().mainThread().execute(() -> {
+                    Snackbar.make(binding.btnExport, R.string.backup_failed, Snackbar.LENGTH_LONG).show();
+                });
             }
-            prefManager.setLastOpenedDate(DateTimeUtils.getCurrentDateTime(this));
-            updateLastBackupText();
-            Snackbar.make(btnExport, R.string.backup_success, Snackbar.LENGTH_LONG).show();
-        } catch (IOException e) {
-            Log.e(TAG, "Export failed", e);
-            Snackbar.make(btnExport, R.string.backup_failed, Snackbar.LENGTH_LONG).show();
-        }
+        });
     }
 
     private void handleImport(Uri uri) {
-        try {
-            String json;
-            try (InputStream inputStream = getContentResolver().openInputStream(uri);
-                 BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
-                json = reader.lines().collect(Collectors.joining("\n"));
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            try {
+                String json;
+                try (InputStream inputStream = getContentResolver().openInputStream(uri);
+                     BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
+                    json = reader.lines().collect(Collectors.joining("\n"));
+                }
+                
+                backupManager.importFromJSON(json);
+                
+                AppExecutors.getInstance().mainThread().execute(() -> {
+                    Snackbar.make(binding.btnImport, R.string.restore_success, Snackbar.LENGTH_LONG).show();
+                    com.example.schedulemanager.utils.NotificationHelper.showBackupSuccessNotification(this, getString(R.string.restore_success));
+                });
+            } catch (IOException e) {
+                Log.e(TAG, "Import failed", e);
+                AppExecutors.getInstance().mainThread().execute(() -> {
+                    Snackbar.make(binding.btnImport, R.string.restore_failed, Snackbar.LENGTH_LONG).show();
+                });
             }
-            
-            backupManager.importFromJSON(json);
-            Snackbar.make(btnImport, R.string.restore_success, Snackbar.LENGTH_LONG).show();
-        } catch (IOException e) {
-            Log.e(TAG, "Import failed", e);
-            Snackbar.make(btnImport, R.string.restore_failed, Snackbar.LENGTH_LONG).show();
-        }
+        });
     }
 }

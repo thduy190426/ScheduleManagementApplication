@@ -5,34 +5,38 @@ import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
+import android.widget.AutoCompleteTextView;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.ImageButton;
-import android.widget.ImageView;
-import android.widget.Spinner;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import androidx.recyclerview.widget.ItemTouchHelper;
 import com.example.schedulemanager.R;
+import com.example.schedulemanager.adapters.AttachmentAdapter;
 import com.example.schedulemanager.adapters.IconAdapter;
 import com.example.schedulemanager.adapters.SubTaskAdapter;
 import com.example.schedulemanager.database.DatabaseHelper;
+import com.example.schedulemanager.databinding.ActivityAddEditScheduleBinding;
+import com.example.schedulemanager.models.Attachment;
 import com.example.schedulemanager.models.CustomCategory;
 import com.example.schedulemanager.models.Priority;
 import com.example.schedulemanager.models.Schedule;
 import com.example.schedulemanager.models.SubTask;
+import com.example.schedulemanager.utils.AppExecutors;
+import com.example.schedulemanager.utils.CalendarSyncHelper;
 import com.example.schedulemanager.utils.DateTimeUtils;
 import com.example.schedulemanager.utils.IntentKeys;
 import com.example.schedulemanager.utils.PreferenceManager;
@@ -41,8 +45,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.appbar.MaterialToolbar;
 
 import java.util.Arrays;
@@ -54,91 +56,154 @@ public class AddEditScheduleActivity extends BaseActivity {
 
     private static final String TAG = "AddEditScheduleActivity";
 
-    private TextInputEditText etTitle, etDescription;
-    private Button btnPickDate, btnStartTime, btnEndTime, btnSave, btnAddSubTask, btnAddAttachment;
-    private ImageButton btnRemoveAttachment;
-    private ImageView ivAttachment;
-    private View layoutAttachment;
-    private Spinner spinnerPriority, spinnerReminder, spinnerCategory, spinnerRecurrence;
-    private RecyclerView rvSubTasks;
+    private ActivityAddEditScheduleBinding binding;
     private SubTaskAdapter subTaskAdapter;
+    private AttachmentAdapter attachmentAdapter;
     private List<SubTask> subTasks = new java.util.ArrayList<>();
+    private List<Attachment> attachments = new java.util.ArrayList<>();
 
     private String selectedDate, selectedStartTime, selectedEndTime;
     private String customCategoryName;
-    private String currentAttachmentPath;
+    private int recurrenceInterval = 1;
+    private String recurrenceDays;
     private Schedule existingSchedule;
     private boolean isEditMode = false;
     private DatabaseHelper dbHelper;
 
-    private final ActivityResultLauncher<String[]> pickImageLauncher = registerForActivityResult(
+    private int replaceIndex = -1;
+
+    private final ActivityResultLauncher<String[]> replaceAttachmentLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
-                if (uri != null) {
-                    try {
-                        final int takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
-                        getContentResolver().takePersistableUriPermission(uri, takeFlags);
-                        
-                        currentAttachmentPath = uri.toString();
-                        showAttachment(currentAttachmentPath);
-                    } catch (SecurityException e) {
-                        Log.e(TAG, "Error taking persistable permission", e);
-                        Toast.makeText(this, "Could not persist permission", Toast.LENGTH_SHORT).show();
-                        currentAttachmentPath = uri.toString();
-                        showAttachment(currentAttachmentPath);
-                    }
+                if (uri != null && replaceIndex != -1) {
+                    String fileType = getFileTypeFromUri(uri);
+                    AppExecutors.getInstance().diskIO().execute(() -> {
+                        String internalPath = copyFileToInternalStorage(uri, fileType);
+                        AppExecutors.getInstance().mainThread().execute(() -> {
+                            if (internalPath != null) {
+                                attachments.set(replaceIndex, new Attachment(internalPath, fileType));
+                                attachmentAdapter.submitList(new java.util.ArrayList<>(attachments));
+                                checkSaveButtonState();
+                            }
+                            replaceIndex = -1;
+                        });
+                    });
                 }
             }
     );
 
+    private final ActivityResultLauncher<String[]> pickAttachmentsLauncher = registerForActivityResult(
+            new ActivityResultContracts.OpenMultipleDocuments(),
+            uris -> {
+                if (uris != null && !uris.isEmpty()) {
+                    AppExecutors.getInstance().diskIO().execute(() -> {
+                        java.util.List<Attachment> newAttachments = new java.util.ArrayList<>();
+                        for (android.net.Uri uri : uris) {
+                            String fileType = getFileTypeFromUri(uri);
+                            String internalPath = copyFileToInternalStorage(uri, fileType);
+                            if (internalPath != null) {
+                                newAttachments.add(new Attachment(internalPath, fileType));
+                            }
+                        }
+                        AppExecutors.getInstance().mainThread().execute(() -> {
+                            attachments.addAll(newAttachments);
+                            attachmentAdapter.submitList(new java.util.ArrayList<>(attachments));
+                            checkSaveButtonState();
+                        });
+                    });
+                }
+            }
+    );
+
+    private final ActivityResultLauncher<String[]> requestCalendarPermissionLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(),
+            result -> {
+                Boolean readGranted = result.getOrDefault(android.Manifest.permission.READ_CALENDAR, false);
+                Boolean writeGranted = result.getOrDefault(android.Manifest.permission.WRITE_CALENDAR, false);
+                if (readGranted && writeGranted) {
+                    saveSchedule(); 
+                } else {
+                    Toast.makeText(this, "Calendar sync disabled (permission denied)", Toast.LENGTH_SHORT).show();
+                    performSave(binding.etTitle.getText().toString().trim()); 
+                }
+            }
+    );
+
+    private String getFileTypeFromUri(android.net.Uri uri) {
+        String mimeType = getContentResolver().getType(uri);
+        if (mimeType == null) return "other";
+        if (mimeType.startsWith("image/")) return "image";
+        if (mimeType.equals("application/pdf")) return "pdf";
+        if (mimeType.startsWith("audio/")) return "audio";
+        return "other";
+    }
+
+    private String copyFileToInternalStorage(android.net.Uri uri, String type) {
+        try {
+            String extension = ".dat";
+            if ("image".equals(type)) extension = ".jpg";
+            else if ("pdf".equals(type)) extension = ".pdf";
+            else if ("audio".equals(type)) extension = ".mp3";
+
+            String fileName = "attachment_" + System.currentTimeMillis() + "_" + (int)(Math.random() * 1000) + extension;
+            java.io.File file = new java.io.File(getFilesDir(), fileName);
+            
+            try (java.io.InputStream inputStream = getContentResolver().openInputStream(uri);
+                 java.io.OutputStream outputStream = new java.io.FileOutputStream(file)) {
+                
+                if (inputStream != null) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = inputStream.read(buffer)) != -1) {
+                        outputStream.write(buffer, 0, read);
+                    }
+                    outputStream.flush();
+                }
+            }
+            return file.getAbsolutePath();
+        } catch (Exception e) {
+            Log.e(TAG, "Error copying file", e);
+            return null;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_add_edit_schedule);
+        binding = ActivityAddEditScheduleBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
         dbHelper = DatabaseHelper.getInstance(this);
 
-        etTitle = findViewById(R.id.etTitle);
-        etDescription = findViewById(R.id.etDescription);
-        btnPickDate = findViewById(R.id.btnPickDate);
-        btnStartTime = findViewById(R.id.btnStartTime);
-        btnEndTime = findViewById(R.id.btnEndTime);
-        spinnerPriority = findViewById(R.id.spinnerPriority);
-        spinnerReminder = findViewById(R.id.spinnerReminder);
-        spinnerCategory = findViewById(R.id.spinnerCategory);
-        spinnerRecurrence = findViewById(R.id.spinnerRecurrence);
-        rvSubTasks = findViewById(R.id.rvSubTasks);
-        btnAddSubTask = findViewById(R.id.btnAddSubTask);
-        btnSave = findViewById(R.id.btnSave);
-        btnAddAttachment = findViewById(R.id.btnAddAttachment);
-        btnRemoveAttachment = findViewById(R.id.btnRemoveAttachment);
-        ivAttachment = findViewById(R.id.ivAttachment);
-        layoutAttachment = findViewById(R.id.layoutAttachment);
+        if (getIntent().hasExtra(IntentKeys.EXTRA_SCHEDULE)) {
+            existingSchedule = getIntent().getParcelableExtra(IntentKeys.EXTRA_SCHEDULE);
+            isEditMode = true;
+            customCategoryName = existingSchedule.getCustomCategory();
+        }
 
         setupSpinners();
+        setupRecurrenceSelection();
         setupPickers();
         setupCategorySelection();
         setupSubTasksList();
         setupAttachmentLogic();
 
-        MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
+        setSupportActionBar(binding.toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
             getSupportActionBar().setTitle(isEditMode ? R.string.edit_schedule : R.string.add_schedule);
         }
 
-        if (getIntent().hasExtra(IntentKeys.EXTRA_SCHEDULE)) {
-            existingSchedule = getIntent().getParcelableExtra(IntentKeys.EXTRA_SCHEDULE);
-            isEditMode = true;
-            customCategoryName = existingSchedule.getCustomCategory();
+        if (isEditMode) {
             populateFields();
         } else if (getIntent().hasExtra(IntentKeys.EXTRA_QUICK_ADD_TITLE)) {
             String quickTitle = getIntent().getStringExtra(IntentKeys.EXTRA_QUICK_ADD_TITLE);
             long quickTime = getIntent().getLongExtra(IntentKeys.EXTRA_QUICK_ADD_TIME, -1);
+            long quickEndTime = getIntent().getLongExtra(IntentKeys.EXTRA_QUICK_ADD_END_TIME, -1);
+            int quickPriority = getIntent().getIntExtra(IntentKeys.EXTRA_QUICK_ADD_PRIORITY, 0);
 
-            etTitle.setText(quickTitle);
+            binding.etTitle.setText(quickTitle);
             if (quickTime != -1) {
                 Calendar cal = Calendar.getInstance();
                 cal.setTimeInMillis(quickTime);
@@ -148,80 +213,249 @@ public class AddEditScheduleActivity extends BaseActivity {
                 selectedStartTime = String.format(Locale.getDefault(), "%02d:%02d",
                         cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
 
-                cal.add(Calendar.HOUR_OF_DAY, 1);
-                selectedEndTime = String.format(Locale.getDefault(), "%02d:%02d",
-                        cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+                if (quickEndTime != -1) {
+                    Calendar endCal = Calendar.getInstance();
+                    endCal.setTimeInMillis(quickEndTime);
+                    selectedEndTime = String.format(Locale.getDefault(), "%02d:%02d",
+                            endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE));
+                } else {
+                    cal.add(Calendar.HOUR_OF_DAY, 1);
+                    selectedEndTime = String.format(Locale.getDefault(), "%02d:%02d",
+                            cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+                }
             } else {
                 selectedDate = DateTimeUtils.getCurrentDate(this);
                 selectedStartTime = "08:00";
                 selectedEndTime = "09:00";
             }
-            spinnerReminder.setSelection(getReminderIndex(new PreferenceManager(this).getDefaultReminder()));
+            binding.acPriority.setText(binding.acPriority.getAdapter().getItem(quickPriority).toString(), false);
+            binding.acReminder.setText(binding.acReminder.getAdapter().getItem(getReminderIndex(new PreferenceManager(this).getDefaultReminder())).toString(), false);
             updateDisplayValues();
         } else {
-            selectedDate = DateTimeUtils.getCurrentDate(this);
-            selectedStartTime = "08:00";
-            selectedEndTime = "09:00";
-            spinnerReminder.setSelection(getReminderIndex(new PreferenceManager(this).getDefaultReminder()));
+            if (getIntent().hasExtra(IntentKeys.EXTRA_INITIAL_DATE)) {
+                selectedDate = getIntent().getStringExtra(IntentKeys.EXTRA_INITIAL_DATE);
+            } else {
+                selectedDate = DateTimeUtils.getCurrentDate(this);
+            }
+
+            Calendar now = Calendar.getInstance();
+            int hour = now.get(Calendar.HOUR_OF_DAY);
+            int minute = now.get(Calendar.MINUTE);
+            
+            if (minute > 0) {
+                hour++;
+            }
+            if (hour >= 24) hour = 0;
+
+            selectedStartTime = String.format(Locale.getDefault(), "%02d:00", hour);
+            selectedEndTime = String.format(Locale.getDefault(), "%02d:00", (hour + 1) % 24);
+
+            binding.acReminder.setText(binding.acReminder.getAdapter().getItem(getReminderIndex(new PreferenceManager(this).getDefaultReminder())).toString(), false);
             updateDisplayValues();
         }
 
-        toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        setupChangeListeners();
+        checkSaveButtonState();
 
-        btnSave.setOnClickListener(v -> saveSchedule());
+        binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        binding.btnSave.setOnClickListener(v -> saveSchedule());
+    }
+
+    private void setupChangeListeners() {
+        TextWatcher watcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) { checkSaveButtonState(); }
+        };
+
+        binding.etTitle.addTextChangedListener(watcher);
+        binding.etDescription.addTextChangedListener(watcher);
+        binding.etPickDate.addTextChangedListener(watcher);
+        binding.etStartTime.addTextChangedListener(watcher);
+        binding.etEndTime.addTextChangedListener(watcher);
+
+        binding.acPriority.setOnItemClickListener((parent, view, position, id) -> checkSaveButtonState());
+        binding.acCategory.setOnItemClickListener((parent, view, position, id) -> {
+            if (com.example.schedulemanager.models.Category.fromInt(position) == com.example.schedulemanager.models.Category.OTHER) {
+                showCustomCategoryDialog();
+            }
+            checkSaveButtonState();
+        });
+        binding.acRecurrence.setOnItemClickListener((parent, view, position, id) -> {
+            if (com.example.schedulemanager.models.Recurrence.fromInt(position) == com.example.schedulemanager.models.Recurrence.CUSTOM) {
+                showCustomRecurrenceDialog();
+            }
+            checkSaveButtonState();
+        });
+        binding.acReminder.setOnItemClickListener((parent, view, position, id) -> checkSaveButtonState());
+    }
+
+    private void checkSaveButtonState() {
+        if (isEditMode) {
+            boolean hasChanged = hasUnsavedChanges();
+            binding.btnSave.setEnabled(hasChanged);
+            binding.btnSave.setAlpha(hasChanged ? 1.0f : 0.5f);
+        } else {
+            binding.btnSave.setEnabled(true);
+            binding.btnSave.setAlpha(1.0f);
+        }
     }
 
     private void setupSubTasksList() {
-        subTaskAdapter = new SubTaskAdapter(subTasks, position -> {
+        subTaskAdapter = new SubTaskAdapter(position -> {
             subTasks.remove(position);
-            subTaskAdapter.notifyItemRemoved(position);
+            subTaskAdapter.submitList(new java.util.ArrayList<>(subTasks));
+            checkSaveButtonState();
         });
-        rvSubTasks.setLayoutManager(new LinearLayoutManager(this));
-        rvSubTasks.setAdapter(subTaskAdapter);
+        subTaskAdapter.setOnSubTaskChangedListener(this::checkSaveButtonState);
+        binding.rvSubTasks.setLayoutManager(new LinearLayoutManager(this));
+        binding.rvSubTasks.setAdapter(subTaskAdapter);
 
-        btnAddSubTask.setOnClickListener(v -> {
+        ItemTouchHelper itemTouchHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(
+                ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
+            @Override
+            public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
+                int fromPos = viewHolder.getBindingAdapterPosition();
+                int toPos = target.getBindingAdapterPosition();
+                
+                java.util.Collections.swap(subTasks, fromPos, toPos);
+                subTaskAdapter.moveItem(fromPos, toPos);
+                checkSaveButtonState();
+                return true;
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+            }
+        });
+        itemTouchHelper.attachToRecyclerView(binding.rvSubTasks);
+
+        binding.btnAddSubTask.setOnClickListener(v -> {
             subTasks.add(new SubTask());
-            subTaskAdapter.notifyItemInserted(subTasks.size() - 1);
+            subTaskAdapter.submitList(new java.util.ArrayList<>(subTasks));
+            checkSaveButtonState();
         });
     }
 
     private void setupAttachmentLogic() {
-        btnAddAttachment.setOnClickListener(v -> pickImageLauncher.launch(new String[]{"image/*"}));
-        btnRemoveAttachment.setOnClickListener(v -> {
-            currentAttachmentPath = null;
-            layoutAttachment.setVisibility(View.GONE);
-            btnAddAttachment.setVisibility(View.VISIBLE);
+        attachmentAdapter = new AttachmentAdapter(new AttachmentAdapter.OnAttachmentClickListener() {
+            @Override
+            public void onAttachmentClick(Attachment attachment) {
+                showAttachmentOptions(attachment);
+            }
+
+            @Override
+            public void onRemoveClick(int position) {
+                attachments.remove(position);
+                attachmentAdapter.submitList(new java.util.ArrayList<>(attachments));
+                checkSaveButtonState();
+            }
         });
+        binding.rvAttachments.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        binding.rvAttachments.setAdapter(attachmentAdapter);
+
+        binding.btnAddAttachment.setOnClickListener(v -> pickAttachmentsLauncher.launch(new String[]{"image/*", "application/pdf", "audio/*"}));
     }
 
-    private void showAttachment(String path) {
-        if (path != null && !path.isEmpty()) {
-            try {
-                ivAttachment.setImageURI(android.net.Uri.parse(path));
-                layoutAttachment.setVisibility(View.VISIBLE);
-                btnAddAttachment.setVisibility(View.GONE);
-            } catch (Exception e) {
-                Log.e(TAG, "Error showing attachment", e);
-                layoutAttachment.setVisibility(View.GONE);
-                btnAddAttachment.setVisibility(View.VISIBLE);
-            }
-        } else {
-            layoutAttachment.setVisibility(View.GONE);
-            btnAddAttachment.setVisibility(View.VISIBLE);
+    private void showAttachmentOptions(Attachment attachment) {
+        int index = attachments.indexOf(attachment);
+        String[] options = {getString(R.string.attachment_preview), getString(R.string.replace), getString(R.string.delete)};
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(new java.io.File(attachment.getFilePath()).getName())
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        openAttachment(attachment);
+                    } else if (which == 1) {
+                        replaceIndex = index;
+                        replaceAttachmentLauncher.launch(new String[]{"image/*", "application/pdf", "audio/*"});
+                    } else {
+                        attachments.remove(attachment);
+                        attachmentAdapter.submitList(new java.util.ArrayList<>(attachments));
+                        checkSaveButtonState();
+                    }
+                })
+                .show();
+    }
+
+    private void openAttachment(Attachment attachment) {
+        try {
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, 
+                    getApplicationContext().getPackageName() + ".provider", 
+                    new java.io.File(attachment.getFilePath()));
+            
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, getContentResolver().getType(uri));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Cannot open file", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void setupCategorySelection() {
-        spinnerCategory.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                if (com.example.schedulemanager.models.Category.fromInt(position) == com.example.schedulemanager.models.Category.OTHER) {
-                    showCustomCategoryDialog();
+    private void setupRecurrenceSelection() {
+        binding.acRecurrence.setOnItemClickListener((parent, view, position, id) -> {
+            if (com.example.schedulemanager.models.Recurrence.fromInt(position) == com.example.schedulemanager.models.Recurrence.CUSTOM) {
+                showCustomRecurrenceDialog();
+            }
+            checkSaveButtonState();
+        });
+    }
+
+    private void showCustomRecurrenceDialog() {
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_custom_recurrence, null);
+        android.widget.EditText etInterval = dialogView.findViewById(R.id.etInterval);
+        com.google.android.material.chip.ChipGroup cgDays = dialogView.findViewById(R.id.cgDays);
+
+        etInterval.setText(String.valueOf(recurrenceInterval));
+        if (recurrenceDays != null && !recurrenceDays.isEmpty()) {
+            List<String> days = Arrays.asList(recurrenceDays.split(","));
+            for (int i = 0; i < cgDays.getChildCount(); i++) {
+                com.google.android.material.chip.Chip chip = (com.google.android.material.chip.Chip) cgDays.getChildAt(i);
+                if (days.contains(chip.getTag().toString())) {
+                    chip.setChecked(true);
                 }
             }
+        } else {
+            Calendar cal = DateTimeUtils.getCalendar(selectedDate, "00:00", this);
+            int dayOfWeek = cal.get(Calendar.DAY_OF_WEEK);
+            for (int i = 0; i < cgDays.getChildCount(); i++) {
+                com.google.android.material.chip.Chip chip = (com.google.android.material.chip.Chip) cgDays.getChildAt(i);
+                if (chip.getTag().toString().equals(String.valueOf(dayOfWeek))) {
+                    chip.setChecked(true);
+                }
+            }
+        }
 
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.custom_recurrence_title)
+                .setView(dialogView)
+                .setPositiveButton(R.string.ok, (dialog, which) -> {
+                    String intervalStr = etInterval.getText().toString();
+                    recurrenceInterval = intervalStr.isEmpty() ? 1 : Integer.parseInt(intervalStr);
+                    
+                    StringBuilder daysBuilder = new StringBuilder();
+                    for (Integer id : cgDays.getCheckedChipIds()) {
+                        com.google.android.material.chip.Chip chip = cgDays.findViewById(id);
+                        if (daysBuilder.length() > 0) daysBuilder.append(",");
+                        daysBuilder.append(chip.getTag().toString());
+                    }
+                    recurrenceDays = daysBuilder.toString();
+                    checkSaveButtonState();
+                })
+                .setNegativeButton(R.string.cancel, (dialog, which) -> {
+                    if (recurrenceDays == null) {
+                        binding.acRecurrence.setText(binding.acRecurrence.getAdapter().getItem(0).toString(), false);
+                    }
+                })
+                .show();
+    }
+
+    private void setupCategorySelection() {
+        binding.acCategory.setOnItemClickListener((parent, view, position, id) -> {
+            if (com.example.schedulemanager.models.Category.fromInt(position) == com.example.schedulemanager.models.Category.OTHER) {
+                showCustomCategoryDialog();
+            }
+            checkSaveButtonState();
         });
     }
 
@@ -276,15 +510,18 @@ public class AddEditScheduleActivity extends BaseActivity {
                     String name = etName.getText().toString().trim();
                     if (!name.isEmpty()) {
                         CustomCategory newCat = new CustomCategory(name, selectedIcon[0], selectedColor[0]);
-                        dbHelper.insertCustomCategory(newCat);
+                        com.example.schedulemanager.utils.AppExecutors.getInstance().diskIO().execute(() -> {
+                            dbHelper.insertCustomCategory(newCat);
+                        });
                         customCategoryName = name;
+                        checkSaveButtonState();
                     } else {
-                        spinnerCategory.setSelection(0);
+                        binding.acCategory.setText(binding.acCategory.getAdapter().getItem(0).toString(), false);
                     }
                 })
                 .setNegativeButton(R.string.cancel, (dialog, which) -> {
                     if (customCategoryName == null) {
-                        spinnerCategory.setSelection(0);
+                        binding.acCategory.setText(binding.acCategory.getAdapter().getItem(0).toString(), false);
                     }
                 })
                 .show();
@@ -297,12 +534,11 @@ public class AddEditScheduleActivity extends BaseActivity {
             priorityLabels[i] = getString(priorities[i].getLabelResId());
         }
         ArrayAdapter<String> priorityAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, priorityLabels);
-        priorityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerPriority.setAdapter(priorityAdapter);
+                android.R.layout.simple_list_item_1, priorityLabels);
+        binding.acPriority.setAdapter(priorityAdapter);
 
         ArrayAdapter<String> reminderAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item,
+                android.R.layout.simple_list_item_1,
                 new String[]{
                         getString(R.string.reminder_none),
                         getString(R.string.reminder_5min),
@@ -311,8 +547,7 @@ public class AddEditScheduleActivity extends BaseActivity {
                         getString(R.string.reminder_30min),
                         getString(R.string.reminder_60min)
                 });
-        reminderAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerReminder.setAdapter(reminderAdapter);
+        binding.acReminder.setAdapter(reminderAdapter);
 
         com.example.schedulemanager.models.Category[] categories = com.example.schedulemanager.models.Category.values();
         String[] categoryLabels = new String[categories.length];
@@ -320,9 +555,8 @@ public class AddEditScheduleActivity extends BaseActivity {
             categoryLabels[i] = getString(categories[i].getLabelResId());
         }
         ArrayAdapter<String> categoryAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, categoryLabels);
-        categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerCategory.setAdapter(categoryAdapter);
+                android.R.layout.simple_list_item_1, categoryLabels);
+        binding.acCategory.setAdapter(categoryAdapter);
 
         com.example.schedulemanager.models.Recurrence[] recurrences = com.example.schedulemanager.models.Recurrence.values();
         String[] recurrenceLabels = new String[recurrences.length];
@@ -330,70 +564,77 @@ public class AddEditScheduleActivity extends BaseActivity {
             recurrenceLabels[i] = getString(recurrences[i].getLabelResId());
         }
         ArrayAdapter<String> recurrenceAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, recurrenceLabels);
-        recurrenceAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerRecurrence.setAdapter(recurrenceAdapter);
+                android.R.layout.simple_list_item_1, recurrenceLabels);
+        binding.acRecurrence.setAdapter(recurrenceAdapter);
     }
 
     private void setupPickers() {
-        btnPickDate.setOnClickListener(v -> {
+        binding.etPickDate.setOnClickListener(v -> {
             Calendar c = Calendar.getInstance();
             if (isEditMode || selectedDate != null) {
                 c = DateTimeUtils.getCalendar(selectedDate, "00:00", this);
             }
             new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
                 selectedDate = String.format(Locale.getDefault(), "%04d-%02d-%02d", year, month + 1, dayOfMonth);
-                btnPickDate.setText(DateTimeUtils.formatDisplayDate(selectedDate));
+                binding.etPickDate.setText(DateTimeUtils.formatDisplayDate(selectedDate));
             }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
         });
 
-        btnStartTime.setOnClickListener(v -> {
+        binding.etStartTime.setOnClickListener(v -> {
             String[] parts = selectedStartTime.split(":");
             new TimePickerDialog(this, (view, hourOfDay, minute) -> {
                 selectedStartTime = String.format(Locale.getDefault(), "%02d:%02d", hourOfDay, minute);
-                btnStartTime.setText(selectedStartTime);
+                binding.etStartTime.setText(selectedStartTime);
             }, Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), true).show();
         });
 
-        btnEndTime.setOnClickListener(v -> {
+        binding.etEndTime.setOnClickListener(v -> {
             String[] parts = selectedEndTime.split(":");
             new TimePickerDialog(this, (view, hourOfDay, minute) -> {
                 selectedEndTime = String.format(Locale.getDefault(), "%02d:%02d", hourOfDay, minute);
-                btnEndTime.setText(selectedEndTime);
+                binding.etEndTime.setText(selectedEndTime);
             }, Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), true).show();
         });
     }
 
     private void populateFields() {
-        etTitle.setText(existingSchedule.getTitle());
-        etDescription.setText(existingSchedule.getDescription());
+        binding.etTitle.setText(existingSchedule.getTitle());
+        binding.etDescription.setText(existingSchedule.getDescription());
         selectedDate = existingSchedule.getDate();
         selectedStartTime = existingSchedule.getStartTime();
         selectedEndTime = existingSchedule.getEndTime();
-        spinnerPriority.setSelection(existingSchedule.getPriority().toInt());
-        spinnerCategory.setSelection(existingSchedule.getCategory() != null ? existingSchedule.getCategory().toInt() : 0);
-        spinnerRecurrence.setSelection(existingSchedule.getRecurrence() != null ? existingSchedule.getRecurrence().toInt() : 0);
+        
+        binding.acPriority.setText(binding.acPriority.getAdapter().getItem(existingSchedule.getPriority().toInt()).toString(), false);
+        binding.acCategory.setText(binding.acCategory.getAdapter().getItem(existingSchedule.getCategory() != null ? existingSchedule.getCategory().toInt() : 0).toString(), false);
+        binding.acRecurrence.setText(binding.acRecurrence.getAdapter().getItem(existingSchedule.getRecurrence() != null ? existingSchedule.getRecurrence().toInt() : 0).toString(), false);
+        
+        recurrenceInterval = existingSchedule.getRecurrenceInterval();
+        recurrenceDays = existingSchedule.getRecurrenceDays();
 
         int reminderIndex = getReminderIndex(existingSchedule.getReminderMinutes());
-        spinnerReminder.setSelection(reminderIndex);
+        binding.acReminder.setText(binding.acReminder.getAdapter().getItem(reminderIndex).toString(), false);
 
-        currentAttachmentPath = existingSchedule.getAttachmentPath();
-        showAttachment(currentAttachmentPath);
-
+        loadAttachments();
         loadSubTasks();
         updateDisplayValues();
+    }
+
+    private void loadAttachments() {
+        attachments.clear();
+        attachments.addAll(dbHelper.getAttachmentsForSchedule(existingSchedule.getId()));
+        attachmentAdapter.submitList(new java.util.ArrayList<>(attachments));
     }
 
     private void loadSubTasks() {
         subTasks.clear();
         subTasks.addAll(dbHelper.getSubTasksForSchedule(existingSchedule.getId()));
-        subTaskAdapter.notifyDataSetChanged();
+        subTaskAdapter.submitList(new java.util.ArrayList<>(subTasks));
     }
 
     private void updateDisplayValues() {
-        btnPickDate.setText(DateTimeUtils.formatDisplayDate(selectedDate));
-        btnStartTime.setText(selectedStartTime);
-        btnEndTime.setText(selectedEndTime);
+        binding.etPickDate.setText(DateTimeUtils.formatDisplayDate(selectedDate));
+        binding.etStartTime.setText(selectedStartTime);
+        binding.etEndTime.setText(selectedEndTime);
     }
 
     private int getReminderIndex(int minutes) {
@@ -419,83 +660,139 @@ public class AddEditScheduleActivity extends BaseActivity {
     }
 
     private void saveSchedule() {
-        String title = etTitle.getText().toString().trim();
+        String title = binding.etTitle.getText().toString().trim();
+        String description = binding.etDescription.getText().toString().trim();
         if (title.isEmpty()) {
-            etTitle.setError(getString(R.string.name_required));
+            binding.etTitle.setError(getString(R.string.name_required));
+            return;
+        }
+
+        int excludeId = isEditMode ? existingSchedule.getId() : -1;
+        if (dbHelper.isScheduleDuplicate(title, description, excludeId)) {
+            Snackbar.make(binding.btnSave, R.string.error_duplicate_schedule, Snackbar.LENGTH_LONG).show();
             return;
         }
 
         if (!DateTimeUtils.isTimeBefore(selectedStartTime, selectedEndTime)) {
-            Snackbar.make(btnSave, R.string.error_invalid_time, Snackbar.LENGTH_LONG).show();
+            Snackbar.make(binding.btnSave, R.string.error_invalid_time, Snackbar.LENGTH_LONG).show();
             return;
         }
 
-        if (DateTimeUtils.isDateInPast(selectedDate, selectedStartTime, this)) {
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.warning)
-                    .setMessage(R.string.past_date_warning)
-                    .setPositiveButton(R.string.proceed, (dialog, which) -> performSave(title))
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
-        } else {
-            performSave(title);
+        // Check Calendar Permission
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.WRITE_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestCalendarPermissionLauncher.launch(new String[]{
+                    android.Manifest.permission.READ_CALENDAR,
+                    android.Manifest.permission.WRITE_CALENDAR
+            });
+            return;
         }
+
+        com.example.schedulemanager.utils.AppExecutors.getInstance().diskIO().execute(() -> {
+            List<Schedule> conflicts = dbHelper.getConflictingSchedules(selectedDate, selectedStartTime, selectedEndTime, excludeId);
+            
+            com.example.schedulemanager.utils.AppExecutors.getInstance().mainThread().execute(() -> {
+                if (!conflicts.isEmpty()) {
+                    showConflictWarning(title, conflicts);
+                } else if (DateTimeUtils.isDateInPast(selectedDate, selectedStartTime, this)) {
+                    showPastDateWarning(title);
+                } else {
+                    performSave(title);
+                }
+            });
+        });
+    }
+
+    private void showConflictWarning(String title, List<Schedule> conflicts) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(getString(R.string.conflict_warning_msg)).append("\n\n");
+        for (Schedule s : conflicts) {
+            sb.append("• ").append(s.getTitle())
+              .append(" (").append(s.getStartTime()).append(" - ").append(s.getEndTime()).append(")\n");
+        }
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.conflict_warning_title)
+                .setMessage(sb.toString())
+                .setPositiveButton(R.string.proceed, (dialog, which) -> {
+                    if (DateTimeUtils.isDateInPast(selectedDate, selectedStartTime, this)) {
+                        showPastDateWarning(title);
+                    } else {
+                        performSave(title);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void showPastDateWarning(String title) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.warning)
+                .setMessage(R.string.past_date_warning)
+                .setPositiveButton(R.string.proceed, (dialog, which) -> performSave(title))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void performSave(String title) {
         Schedule schedule = isEditMode ? existingSchedule : new Schedule();
         schedule.setTitle(title);
-        schedule.setDescription(etDescription.getText().toString().trim());
+        schedule.setDescription(binding.etDescription.getText().toString().trim());
         schedule.setDate(selectedDate);
         schedule.setStartTime(selectedStartTime);
         schedule.setEndTime(selectedEndTime);
-        schedule.setPriority(com.example.schedulemanager.models.Priority.fromInt(spinnerPriority.getSelectedItemPosition()));
-        schedule.setCategory(com.example.schedulemanager.models.Category.fromInt(spinnerCategory.getSelectedItemPosition()));
+        
+        schedule.setPriority(com.example.schedulemanager.models.Priority.fromInt(getSelectedIndex(binding.acPriority)));
+        schedule.setCategory(com.example.schedulemanager.models.Category.fromInt(getSelectedIndex(binding.acCategory)));
         schedule.setCustomCategory(customCategoryName);
-        schedule.setAttachmentPath(currentAttachmentPath);
-        schedule.setRecurrence(com.example.schedulemanager.models.Recurrence.fromInt(spinnerRecurrence.getSelectedItemPosition()));
-        schedule.setReminderMinutes(getReminderMinutes(spinnerReminder.getSelectedItemPosition()));
+        if (!attachments.isEmpty()) {
+            schedule.setAttachmentPath(attachments.get(0).getFilePath());
+        }
+        schedule.setRecurrence(com.example.schedulemanager.models.Recurrence.fromInt(getSelectedIndex(binding.acRecurrence)));
+        schedule.setRecurrenceInterval(recurrenceInterval);
+        schedule.setRecurrenceDays(recurrenceDays);
+        schedule.setReminderMinutes(getReminderMinutes(getSelectedIndex(binding.acReminder)));
         if (!isEditMode) {
             schedule.setCreatedAt(DateTimeUtils.getCurrentDateTime(this));
             schedule.setCompleted(false);
         }
 
-        long result;
-        if (isEditMode) {
-            result = dbHelper.updateSchedule(schedule);
-        } else {
-            result = dbHelper.insertSchedule(schedule);
-            schedule.setId((int) result);
-        }
-
-        if (result != -1) {
-            saveSubTasks(schedule.getId());
-            ReminderScheduler.scheduleReminder(this, schedule);
-            setResult(RESULT_OK);
-            finish();
-        } else {
-            Snackbar.make(btnSave, R.string.error_saving_schedule, Snackbar.LENGTH_LONG).show();
-        }
-    }
-
-    private void saveSubTasks(int scheduleId) {
-        List<SubTask> existingInDb = dbHelper.getSubTasksForSchedule(scheduleId);
-        for (SubTask st : existingInDb) {
-            dbHelper.deleteSubTask(st.getId());
-        }
-
-        for (SubTask st : subTasks) {
-            if (st.getTitle() != null && !st.getTitle().trim().isEmpty()) {
-                st.setScheduleId(scheduleId);
-                dbHelper.insertSubTask(st);
+        com.example.schedulemanager.utils.AppExecutors.getInstance().diskIO().execute(() -> {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.WRITE_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                long eventId = CalendarSyncHelper.syncToSystemCalendar(this, schedule);
+                schedule.setCalendarEventId(eventId);
             }
-        }
+
+            long result;
+            if (isEditMode) {
+                result = dbHelper.updateSchedule(schedule);
+            } else {
+                result = dbHelper.insertSchedule(schedule);
+                schedule.setId((int) result);
+            }
+
+            if (result != -1) {
+                dbHelper.saveSubTasks(schedule.getId(), subTasks);
+                dbHelper.saveAttachments(schedule.getId(), attachments);
+                com.example.schedulemanager.utils.ReminderScheduler.scheduleReminder(getApplicationContext(), schedule);
+
+                com.example.schedulemanager.utils.AppExecutors.getInstance().mainThread().execute(() -> {
+                    com.example.schedulemanager.utils.WidgetUtils.updateWidget(this);
+                    Toast.makeText(this, R.string.schedule_save_success, Toast.LENGTH_SHORT).show();
+                    setResult(RESULT_OK);
+                    finish();
+                });
+            } else {
+                com.example.schedulemanager.utils.AppExecutors.getInstance().mainThread().execute(() -> {
+                    Snackbar.make(binding.btnSave, R.string.error_saving_schedule, Snackbar.LENGTH_LONG).show();
+                });
+            }
+        });
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putString("title", etTitle.getText().toString());
+        outState.putString("title", binding.etTitle.getText().toString());
         outState.putString("date", selectedDate);
         outState.putString("start", selectedStartTime);
         outState.putString("end", selectedEndTime);
@@ -507,17 +804,17 @@ public class AddEditScheduleActivity extends BaseActivity {
             new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.discard_changes_title)
                     .setMessage(R.string.discard_changes_msg)
-                    .setPositiveButton(R.string.yes, (dialog, which) -> super.onBackPressed())
+                    .setPositiveButton(R.string.yes, (dialog, which) -> finish())
                     .setNegativeButton(R.string.no, null)
                     .show();
         } else {
-            super.onBackPressed();
+            finish();
         }
     }
 
     private boolean hasUnsavedChanges() {
-        String title = etTitle.getText().toString().trim();
-        String description = etDescription.getText().toString().trim();
+        String title = binding.etTitle.getText().toString().trim();
+        String description = binding.etDescription.getText().toString().trim();
         
         if (isEditMode) {
             return !title.equals(existingSchedule.getTitle()) ||
@@ -525,13 +822,27 @@ public class AddEditScheduleActivity extends BaseActivity {
                     !selectedDate.equals(existingSchedule.getDate()) ||
                     !selectedStartTime.equals(existingSchedule.getStartTime()) ||
                     !selectedEndTime.equals(existingSchedule.getEndTime()) ||
-                    spinnerPriority.getSelectedItemPosition() != existingSchedule.getPriority().toInt() ||
-                    spinnerCategory.getSelectedItemPosition() != (existingSchedule.getCategory() != null ? existingSchedule.getCategory().toInt() : 0) ||
-                    spinnerRecurrence.getSelectedItemPosition() != (existingSchedule.getRecurrence() != null ? existingSchedule.getRecurrence().toInt() : 0) ||
-                    spinnerReminder.getSelectedItemPosition() != getReminderIndex(existingSchedule.getReminderMinutes()) ||
-                    !java.util.Objects.equals(currentAttachmentPath, existingSchedule.getAttachmentPath());
+                    getSelectedIndex(binding.acPriority) != existingSchedule.getPriority().toInt() ||
+                    getSelectedIndex(binding.acCategory) != (existingSchedule.getCategory() != null ? existingSchedule.getCategory().toInt() : 0) ||
+                    getSelectedIndex(binding.acRecurrence) != (existingSchedule.getRecurrence() != null ? existingSchedule.getRecurrence().toInt() : 0) ||
+                    getSelectedIndex(binding.acReminder) != getReminderIndex(existingSchedule.getReminderMinutes()) ||
+                    !attachments.equals(existingSchedule.getAttachments()) ||
+                    !subTasks.equals(existingSchedule.getSubTasks());
         } else {
-            return !title.isEmpty() || !description.isEmpty();
+            return !title.isEmpty() || !description.isEmpty() || !attachments.isEmpty() || !subTasks.isEmpty();
         }
+    }
+
+    private int getSelectedIndex(AutoCompleteTextView ac) {
+        String text = ac.getText().toString();
+        ArrayAdapter<?> adapter = (ArrayAdapter<?>) ac.getAdapter();
+        if (adapter != null) {
+            for (int i = 0; i < adapter.getCount(); i++) {
+                if (adapter.getItem(i).toString().equals(text)) {
+                    return i;
+                }
+            }
+        }
+        return 0;
     }
 }

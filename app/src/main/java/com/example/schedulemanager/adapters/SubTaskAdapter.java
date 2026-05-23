@@ -10,25 +10,39 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.schedulemanager.R;
 import com.example.schedulemanager.models.SubTask;
 
-import java.util.List;
+public class SubTaskAdapter extends ListAdapter<SubTask, SubTaskAdapter.SubTaskViewHolder> {
 
-public class SubTaskAdapter extends RecyclerView.Adapter<SubTaskAdapter.SubTaskViewHolder> {
-
-    private final List<SubTask> subTasks;
     private final OnSubTaskDeletedListener deleteListener;
+    private OnSubTaskChangedListener changedListener;
 
     public interface OnSubTaskDeletedListener {
         void onSubTaskDeleted(int position);
     }
 
-    public SubTaskAdapter(List<SubTask> subTasks, OnSubTaskDeletedListener deleteListener) {
-        this.subTasks = subTasks;
+    public interface OnSubTaskChangedListener {
+        void onSubTaskChanged();
+    }
+
+    public SubTaskAdapter(OnSubTaskDeletedListener deleteListener) {
+        super(new SubTaskDiffCallback());
         this.deleteListener = deleteListener;
+    }
+
+    public void moveItem(int fromPosition, int toPosition) {
+        java.util.List<SubTask> list = new java.util.ArrayList<>(getCurrentList());
+        java.util.Collections.swap(list, fromPosition, toPosition);
+        submitList(list);
+    }
+
+    public void setOnSubTaskChangedListener(OnSubTaskChangedListener listener) {
+        this.changedListener = listener;
     }
 
     @NonNull
@@ -40,16 +54,10 @@ public class SubTaskAdapter extends RecyclerView.Adapter<SubTaskAdapter.SubTaskV
 
     @Override
     public void onBindViewHolder(@NonNull SubTaskViewHolder holder, int position) {
-        SubTask subTask = subTasks.get(position);
-        holder.bind(subTask);
+        holder.bind(getItem(position));
     }
 
-    @Override
-    public int getItemCount() {
-        return subTasks.size();
-    }
-
-    class SubTaskViewHolder extends RecyclerView.ViewHolder {
+    public class SubTaskViewHolder extends RecyclerView.ViewHolder {
         CheckBox cbCompleted;
         EditText etTitle;
         ImageButton btnDelete;
@@ -64,28 +72,28 @@ public class SubTaskAdapter extends RecyclerView.Adapter<SubTaskAdapter.SubTaskV
             textWatcher = new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
                 @Override
                 public void onTextChanged(CharSequence s, int start, int before, int count) {
-                    int pos = getAdapterPosition();
-                    if (pos != RecyclerView.NO_POSITION && pos < subTasks.size()) {
-                        subTasks.get(pos).setTitle(s.toString());
+                    int pos = getBindingAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION && pos < getItemCount()) {
+                        getItem(pos).setTitle(s.toString());
+                        if (changedListener != null) changedListener.onSubTaskChanged();
                     }
                 }
-
                 @Override
                 public void afterTextChanged(Editable s) {}
             };
 
             cbCompleted.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                int pos = getAdapterPosition();
-                if (pos != RecyclerView.NO_POSITION && pos < subTasks.size()) {
-                    subTasks.get(pos).setCompleted(isChecked);
+                int pos = getBindingAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION && pos < getItemCount()) {
+                    getItem(pos).setCompleted(isChecked);
+                    if (changedListener != null) changedListener.onSubTaskChanged();
                 }
             });
 
             btnDelete.setOnClickListener(v -> {
-                int pos = getAdapterPosition();
+                int pos = getBindingAdapterPosition();
                 if (pos != RecyclerView.NO_POSITION && deleteListener != null) {
                     deleteListener.onSubTaskDeleted(pos);
                 }
@@ -100,11 +108,24 @@ public class SubTaskAdapter extends RecyclerView.Adapter<SubTaskAdapter.SubTaskV
             cbCompleted.setOnCheckedChangeListener(null);
             cbCompleted.setChecked(subTask.isCompleted());
             cbCompleted.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                int pos = getAdapterPosition();
-                if (pos != RecyclerView.NO_POSITION && pos < subTasks.size()) {
-                    subTasks.get(pos).setCompleted(isChecked);
+                int pos = getBindingAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION && pos < getItemCount()) {
+                    getItem(pos).setCompleted(isChecked);
+                    if (changedListener != null) changedListener.onSubTaskChanged();
                 }
             });
+        }
+    }
+
+    private static class SubTaskDiffCallback extends DiffUtil.ItemCallback<SubTask> {
+        @Override
+        public boolean areItemsTheSame(@NonNull SubTask oldItem, @NonNull SubTask newItem) {
+            return oldItem.getId() == newItem.getId() || 
+                   (oldItem.getId() == 0 && newItem.getId() == 0 && java.util.Objects.equals(oldItem.getTitle(), newItem.getTitle()));
+        }
+        @Override
+        public boolean areContentsTheSame(@NonNull SubTask oldItem, @NonNull SubTask newItem) {
+            return oldItem.equals(newItem);
         }
     }
 }

@@ -6,9 +6,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -18,18 +16,17 @@ import com.example.schedulemanager.R;
 import com.example.schedulemanager.adapters.CategoryAdapter;
 import com.example.schedulemanager.adapters.IconAdapter;
 import com.example.schedulemanager.database.DatabaseHelper;
+import com.example.schedulemanager.databinding.ActivityCategoryManagementBinding;
 import com.example.schedulemanager.models.CustomCategory;
-import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 public class CategoryManagementActivity extends BaseActivity {
 
-    private RecyclerView rvCategories;
+    private ActivityCategoryManagementBinding binding;
     private CategoryAdapter adapter;
     private List<CustomCategory> customCategories;
     private DatabaseHelper dbHelper;
@@ -49,26 +46,36 @@ public class CategoryManagementActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_category_management);
+        binding = ActivityCategoryManagementBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
         dbHelper = DatabaseHelper.getInstance(this);
 
-        MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
+        setSupportActionBar(binding.toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
         }
-        toolbar.setNavigationOnClickListener(v -> finish());
+        binding.toolbar.setNavigationOnClickListener(v -> finish());
 
-        rvCategories = findViewById(R.id.rvCategories);
-        rvCategories.setLayoutManager(new LinearLayoutManager(this));
+        binding.rvCategories.setLayoutManager(new LinearLayoutManager(this));
+
+        binding.fabAddCategory.setOnClickListener(v -> showAddDialog());
 
         loadCategories();
     }
 
     private void loadCategories() {
         customCategories = dbHelper.getAllCustomCategories();
+        
+        if (customCategories.isEmpty()) {
+            binding.rvCategories.setVisibility(View.GONE);
+            binding.tvEmptyCategories.setVisibility(View.VISIBLE);
+        } else {
+            binding.rvCategories.setVisibility(View.VISIBLE);
+            binding.tvEmptyCategories.setVisibility(View.GONE);
+        }
+
         adapter = new CategoryAdapter(customCategories, new CategoryAdapter.OnCategoryActionListener() {
             @Override
             public void onEdit(CustomCategory category, int position) {
@@ -80,16 +87,22 @@ public class CategoryManagementActivity extends BaseActivity {
                 showDeleteConfirmDialog(category, position);
             }
         });
-        rvCategories.setAdapter(adapter);
+        binding.rvCategories.setAdapter(adapter);
+    }
+
+    private void showAddDialog() {
+        showEditDialog(new CustomCategory("", "ic_category", 0xFF2196F3), -1);
     }
 
     private void showEditDialog(CustomCategory category, int position) {
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_custom_category, null);
+        com.google.android.material.textfield.TextInputLayout tilName = dialogView.findViewById(R.id.tilCategoryName);
         TextInputEditText etName = dialogView.findViewById(R.id.etCategoryName);
         RadioGroup rgColors = dialogView.findViewById(R.id.rgColors);
         RecyclerView rvIcons = dialogView.findViewById(R.id.rvIcons);
 
-        etName.setText(category.getName());
+        String oldName = category.getName();
+        etName.setText(oldName);
 
         final int[] selectedColor = {category.getColor()};
         final String[] selectedIcon = {category.getIconName()};
@@ -120,21 +133,43 @@ public class CategoryManagementActivity extends BaseActivity {
         rvIcons.setLayoutManager(new GridLayoutManager(this, 5));
         rvIcons.setAdapter(iconAdapter);
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.edit_category)
+        boolean isNew = (position == -1);
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(isNew ? R.string.add_custom_category : R.string.edit_category)
                 .setView(dialogView)
-                .setPositiveButton(R.string.save, (dialog, which) -> {
-                    String newName = etName.getText().toString().trim();
-                    if (!newName.isEmpty()) {
-                        category.setName(newName);
-                        category.setColor(selectedColor[0]);
-                        category.setIconName(selectedIcon[0]);
-                        dbHelper.insertCustomCategory(category);
-                        loadCategories();
-                    }
-                })
+                .setPositiveButton(R.string.save, null) 
                 .setNegativeButton(R.string.cancel, null)
-                .show();
+                .create();
+
+        dialog.show();
+
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String newName = etName.getText().toString().trim();
+            
+            if (newName.isEmpty()) {
+                tilName.setError(getString(R.string.name_required));
+                return;
+            }
+
+            if (dbHelper.isCustomCategoryExists(newName, isNew ? null : oldName)) {
+                tilName.setError(getString(R.string.category_exists));
+                return;
+            }
+
+            category.setName(newName);
+            category.setColor(selectedColor[0]);
+            category.setIconName(selectedIcon[0]);
+            
+            if (isNew) {
+                dbHelper.insertCustomCategory(category);
+            } else {
+                dbHelper.updateCustomCategory(category, oldName);
+            }
+            
+            loadCategories();
+            dialog.dismiss();
+        });
     }
 
     private void showDeleteConfirmDialog(CustomCategory category, int position) {
@@ -145,6 +180,10 @@ public class CategoryManagementActivity extends BaseActivity {
                     dbHelper.deleteCustomCategory(category.getName());
                     customCategories.remove(position);
                     adapter.notifyItemRemoved(position);
+                    if (customCategories.isEmpty()) {
+                        binding.rvCategories.setVisibility(View.GONE);
+                        binding.tvEmptyCategories.setVisibility(View.VISIBLE);
+                    }
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();

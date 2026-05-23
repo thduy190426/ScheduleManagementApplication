@@ -27,7 +27,7 @@ public abstract class SwipeCallbacks extends ItemTouchHelper.SimpleCallback {
     private final Paint clearPaint;
 
     public SwipeCallbacks(Context context) {
-        super(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT);
+        super(ItemTouchHelper.UP | ItemTouchHelper.DOWN, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT);
 
         deleteBackground = new ColorDrawable();
         deleteBackground.setColor(ContextCompat.getColor(context, android.R.color.holo_red_dark));
@@ -57,7 +57,7 @@ public abstract class SwipeCallbacks extends ItemTouchHelper.SimpleCallback {
         boolean isCanceled = dX == 0f && !isCurrentlyActive;
 
         if (isCanceled) {
-            clearCanvas(c, itemView.getRight() + dX, (float) itemView.getTop(), (float) itemView.getRight(), (float) itemView.getBottom());
+            clearCanvas(c, (float) itemView.getLeft(), (float) itemView.getTop(), (float) itemView.getRight(), (float) itemView.getBottom());
             super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
             return;
         }

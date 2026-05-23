@@ -89,9 +89,23 @@ public class WidgetService extends RemoteViewsService {
                     android.R.drawable.checkbox_off_background;
             views.setImageViewResource(R.id.item_status_icon, statusIcon);
 
-            Intent fillInIntent = new Intent();
-            fillInIntent.putExtra(com.example.schedulemanager.utils.IntentKeys.EXTRA_SCHEDULE, schedule);
-            views.setOnClickFillInIntent(R.id.widget_item_root, fillInIntent);
+            // Click on root (Title/Time) -> Open Detail
+            Intent detailFillIn = new Intent();
+            detailFillIn.putExtra("schedule_id", schedule.getId());
+            detailFillIn.putExtra(ScheduleWidgetProvider.EXTRA_ITEM_ACTION, ScheduleWidgetProvider.ACTION_OPEN_DETAIL);
+            views.setOnClickFillInIntent(R.id.widget_item_root, detailFillIn);
+
+            // Click on Checkbox -> Toggle Complete
+            Intent toggleFillIn = new Intent();
+            toggleFillIn.putExtra("schedule_id", schedule.getId());
+            toggleFillIn.putExtra(ScheduleWidgetProvider.EXTRA_ITEM_ACTION, ScheduleWidgetProvider.ACTION_TOGGLE_COMPLETE);
+            views.setOnClickFillInIntent(R.id.item_status_icon, toggleFillIn);
+
+            // Click on Pomodoro -> Start Pomodoro
+            Intent pomodoroFillIn = new Intent();
+            pomodoroFillIn.putExtra("schedule_id", schedule.getId());
+            pomodoroFillIn.putExtra(ScheduleWidgetProvider.EXTRA_ITEM_ACTION, ScheduleWidgetProvider.ACTION_START_POMODORO);
+            views.setOnClickFillInIntent(R.id.item_pomodoro_icon, pomodoroFillIn);
 
             return views;
         }

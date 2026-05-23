@@ -6,7 +6,8 @@ public enum Recurrence {
     NONE(R.string.repeat_none),
     DAILY(R.string.repeat_daily),
     WEEKLY(R.string.repeat_weekly),
-    MONTHLY(R.string.repeat_monthly);
+    MONTHLY(R.string.repeat_monthly),
+    CUSTOM(R.string.repeat_custom);
 
     private final int labelResId;
 
@@ -22,6 +23,7 @@ public enum Recurrence {
         if (value >= 0 && value < values().length) {
             return values()[value];
         }
+
         return NONE;
     }
 

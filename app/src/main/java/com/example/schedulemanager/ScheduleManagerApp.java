@@ -21,6 +21,7 @@ public class ScheduleManagerApp extends Application {
         super.onCreate();
         AndroidThreeTen.init(this);
         NotificationHelper.createNotificationChannel(this);
+        com.example.schedulemanager.receivers.MidnightUpdateReceiver.scheduleNextUpdate(this);
         applyTheme();
     }
 

@@ -2,7 +2,9 @@ package com.example.schedulemanager.utils;
 
 import android.content.Context;
 import com.example.schedulemanager.database.DatabaseHelper;
+import com.example.schedulemanager.models.Attachment;
 import com.example.schedulemanager.models.Schedule;
+import com.example.schedulemanager.models.SubTask;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -11,9 +13,6 @@ import java.lang.reflect.Type;
 import java.util.List;
 
 public class BackupManager {
-
-    private static final String TAG = "BackupManager";
-    private static final String BACKUP_FILE_NAME = "schedules_backup.json";
 
     private final Context context;
     private final DatabaseHelper dbHelper;
@@ -35,16 +34,33 @@ public class BackupManager {
         List<Schedule> schedules = gson.fromJson(json, listType);
 
         if (schedules != null) {
-            for (Schedule schedule : schedules) {
-                if (dbHelper.getScheduleById(schedule.getId()) != null) {
-                    dbHelper.updateSchedule(schedule);
-                } else {
-                    long newId = dbHelper.insertSchedule(schedule);
-                    schedule.setId((int) newId);
+            android.database.sqlite.SQLiteDatabase db = dbHelper.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                for (Schedule schedule : schedules) {
+                    long scheduleId;
+                    if (dbHelper.getScheduleById(schedule.getId()) != null) {
+                        dbHelper.updateSchedule(schedule);
+                        scheduleId = schedule.getId();
+                    } else {
+                        scheduleId = dbHelper.insertSchedule(schedule);
+                    }
+
+                    if (schedule.getSubTasks() != null) {
+                        dbHelper.saveSubTasks((int) scheduleId, schedule.getSubTasks());
+                    }
+
+                    if (schedule.getAttachments() != null) {
+                        dbHelper.saveAttachments((int) scheduleId, schedule.getAttachments());
+                    }
+
+                    if (!schedule.isCompleted()) {
+                        ReminderScheduler.scheduleReminder(context, schedule);
+                    }
                 }
-                if (!schedule.isCompleted()) {
-                    ReminderScheduler.scheduleReminder(context, schedule);
-                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
             }
         }
     }

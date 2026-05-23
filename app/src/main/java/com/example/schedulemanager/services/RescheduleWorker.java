@@ -24,21 +24,27 @@ public class RescheduleWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        Log.d(TAG, "doWork: Rescheduling all future alarms using WorkManager");
+        Log.d(TAG, "doWork: Rescheduling relevant alarms only");
         
         try {
-            DatabaseHelper dbHelper = DatabaseHelper.getInstance(getApplicationContext());
-            List<Schedule> allSchedules = dbHelper.getAllSchedules();
-            String today = DateTimeUtils.getCurrentDate(getApplicationContext());
+            Context context = getApplicationContext();
+            DatabaseHelper dbHelper = DatabaseHelper.getInstance(context);
+            String today = DateTimeUtils.getCurrentDate(context);
 
-            for (Schedule schedule : allSchedules) {
-                if (!schedule.isCompleted() && schedule.getDate().compareTo(today) >= 0) {
-                    ReminderScheduler.scheduleReminder(getApplicationContext(), schedule);
+            List<Schedule> futureSchedules = dbHelper.getFutureIncompleteSchedules(today);
+            
+            Log.d(TAG, "Found " + futureSchedules.size() + " future schedules to reschedule.");
+
+            for (Schedule schedule : futureSchedules) {
+                if (DateTimeUtils.isDateInPast(schedule.getDate(), schedule.getEndTime(), context)) {
+                    continue;
                 }
+                ReminderScheduler.scheduleReminder(context, schedule);
             }
+
             return Result.success();
         } catch (Exception e) {
-            Log.e(TAG, "Error rescheduling alarms", e);
+            Log.e(TAG, "Error rescheduling alarms!", e);
             return Result.retry();
         }
     }

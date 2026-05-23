@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.schedulemanager.R;
@@ -34,17 +33,19 @@ public class IconAdapter extends RecyclerView.Adapter<IconAdapter.IconViewHolder
 
     public void setCurrentColor(int color) {
         this.currentColor = color;
-        notifyDataSetChanged();
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void setSelectedIcon(String iconName) {
+        int oldPos = selectedPosition;
         for (int i = 0; i < iconNames.size(); i++) {
             if (iconNames.get(i).equals(iconName)) {
                 selectedPosition = i;
                 break;
             }
         }
-        notifyDataSetChanged();
+        if (oldPos != -1) notifyItemChanged(oldPos);
+        if (selectedPosition != -1) notifyItemChanged(selectedPosition);
     }
 
     @NonNull

@@ -5,26 +5,26 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.app.ActivityOptionsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.schedulemanager.R;
-import androidx.core.app.ActivityOptionsCompat;
 import com.example.schedulemanager.activities.DetailActivity;
-import com.example.schedulemanager.utils.IntentKeys;
 import com.example.schedulemanager.adapters.ScheduleAdapter;
-import com.example.schedulemanager.database.DatabaseHelper;
+import com.example.schedulemanager.databinding.FragmentScheduleListBinding;
 import com.example.schedulemanager.models.Schedule;
+import com.example.schedulemanager.utils.PreferenceManager;
+import com.example.schedulemanager.utils.ReminderScheduler;
 import com.example.schedulemanager.utils.SwipeCallbacks;
+import com.example.schedulemanager.utils.WidgetUtils;
+import com.example.schedulemanager.viewmodels.ScheduleViewModel;
 import com.google.android.material.snackbar.Snackbar;
-
-import androidx.appcompat.widget.SearchView;
-import com.google.android.material.chip.ChipGroup;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -34,11 +34,9 @@ import java.util.Locale;
 
 public class WeeklyFragment extends Fragment implements ScheduleAdapter.OnScheduleClickListener, SearchableFragment {
 
-    private RecyclerView recyclerView;
-    private TextView tvEmpty;
+    private FragmentScheduleListBinding binding;
     private ScheduleAdapter adapter;
-    private DatabaseHelper dbHelper;
-    private ChipGroup chipGroupFilters;
+    private ScheduleViewModel viewModel;
 
     private String currentQuery = "";
     private int currentStatus = -1;
@@ -49,12 +47,125 @@ public class WeeklyFragment extends Fragment implements ScheduleAdapter.OnSchedu
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_schedule_list, container, false);
-        recyclerView = view.findViewById(R.id.recyclerView);
-        tvEmpty = view.findViewById(R.id.tvEmpty);
-        chipGroupFilters = view.findViewById(R.id.chipGroupFilters);
+        binding = FragmentScheduleListBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
 
-        return view;
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        
+        viewModel = new ViewModelProvider(this).get(ScheduleViewModel.class);
+        currentSortBy = new PreferenceManager(requireContext()).getDefaultSortOrder();
+        
+        adapter = new ScheduleAdapter(this);
+        binding.recyclerView.setAdapter(adapter);
+
+        setupObservers();
+        setupSwipeActions();
+        setupFilters();
+    }
+
+    private void setupObservers() {
+        viewModel.getSchedules().observe(getViewLifecycleOwner(), schedules -> {
+            List<Schedule> weeklySchedules = filterWeekly(schedules);
+            adapter.submitList(weeklySchedules);
+            binding.tvEmpty.setVisibility(weeklySchedules.isEmpty() ? View.VISIBLE : View.GONE);
+            if (weeklySchedules.isEmpty() && !currentQuery.isEmpty()) {
+                binding.tvEmpty.setText(R.string.no_search_results);
+            } else {
+                binding.tvEmpty.setText(R.string.no_schedules);
+            }
+        });
+    }
+
+    private List<Schedule> filterWeekly(List<Schedule> allSchedules) {
+        List<Schedule> weeklySchedules = new ArrayList<>();
+        PreferenceManager prefManager = new PreferenceManager(requireContext());
+        java.util.TimeZone tz = java.util.TimeZone.getTimeZone(prefManager.getTimezone());
+        Calendar calendar = Calendar.getInstance(tz);
+        calendar.set(Calendar.DAY_OF_WEEK, calendar.getFirstDayOfWeek());
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        sdf.setTimeZone(tz);
+        
+        List<String> weekDates = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            weekDates.add(sdf.format(calendar.getTime()));
+            calendar.add(Calendar.DAY_OF_YEAR, 1);
+        }
+
+        for (Schedule s : allSchedules) {
+            if (weekDates.contains(s.getDate())) {
+                weeklySchedules.add(s);
+            }
+        }
+        return weeklySchedules;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        loadSchedules();
+    }
+
+    private void setupFilters() {
+        binding.chipGroupFilters.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.isEmpty()) {
+                currentStatus = -1;
+            } else {
+                int id = checkedIds.get(0);
+                if (id == R.id.chipAll) currentStatus = -1;
+                else if (id == R.id.chipPending) currentStatus = 0;
+                else if (id == R.id.chipCompleted) currentStatus = 1;
+            }
+            loadSchedules();
+        });
+    }
+
+    private void setupSwipeActions() {
+        new ItemTouchHelper(new SwipeCallbacks(requireContext()) {
+            @Override
+            public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
+                int fromPos = viewHolder.getBindingAdapterPosition();
+                int toPos = target.getBindingAdapterPosition();
+                adapter.moveItem(fromPos, toPos);
+                return true;
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                int position = viewHolder.getAdapterPosition();
+                Schedule schedule = adapter.getCurrentList().get(position);
+
+                if (direction == ItemTouchHelper.LEFT) {
+                    viewModel.deleteSchedule(schedule);
+                    ReminderScheduler.cancelReminder(requireContext(), schedule.getId());
+                    WidgetUtils.updateWidget(requireContext());
+                    loadSchedules();
+
+                    Snackbar.make(binding.recyclerView, R.string.schedule_deleted, Snackbar.LENGTH_LONG)
+                            .setAction(R.string.undo, v -> {
+                                viewModel.addSchedule(schedule);
+                                WidgetUtils.updateWidget(requireContext());
+                                loadSchedules();
+                            }).show();
+                } else if (direction == ItemTouchHelper.RIGHT) {
+                    schedule.setCompleted(!schedule.isCompleted());
+                    viewModel.updateSchedule(schedule);
+                    adapter.notifyItemChanged(position);
+                    WidgetUtils.updateWidget(requireContext());
+                    loadSchedules();
+
+                    String message = schedule.isCompleted() ?
+                            getString(R.string.mark_completed) : getString(R.string.mark_incomplete);
+                    Snackbar.make(binding.recyclerView, message, Snackbar.LENGTH_SHORT).show();
+                }
+            }
+        }).attachToRecyclerView(binding.recyclerView);
+    }
+
+    private void loadSchedules() {
+        viewModel.loadAllSchedules(currentQuery, currentCategory, currentStatus, currentPriority, currentSortBy);
     }
 
     @Override
@@ -116,134 +227,11 @@ public class WeeklyFragment extends Fragment implements ScheduleAdapter.OnSchedu
                     currentCategory = -1;
                     currentSortBy = "time";
                     currentStatus = -1;
-                    chipGroupFilters.check(R.id.chipAll);
+                    binding.chipGroupFilters.check(R.id.chipAll);
                     loadSchedules();
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
-    }
-
-    private void showSortDialog() {
-        String[] options = {
-                getString(R.string.sort_time),
-                getString(R.string.sort_priority),
-                getString(R.string.sort_title),
-                getString(R.string.sort_smart)
-        };
-
-        int checkedItem = 0;
-        if (currentSortBy.equals("priority")) checkedItem = 1;
-        else if (currentSortBy.equals("title")) checkedItem = 2;
-        else if (currentSortBy.equals("smart")) checkedItem = 3;
-
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.sort_by)
-                .setSingleChoiceItems(options, checkedItem, (dialog, which) -> {
-                    switch (which) {
-                        case 0: currentSortBy = "time"; break;
-                        case 1: currentSortBy = "priority"; break;
-                        case 2: currentSortBy = "title"; break;
-                        case 3: currentSortBy = "smart"; break;
-                    }
-                    new com.example.schedulemanager.utils.PreferenceManager(requireContext()).setDefaultSortOrder(currentSortBy);
-                    loadSchedules();
-                    dialog.dismiss();
-                })
-                .show();
-    }
-
-    @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-        dbHelper = DatabaseHelper.getInstance(requireContext());
-        currentSortBy = new com.example.schedulemanager.utils.PreferenceManager(requireContext()).getDefaultSortOrder();
-        adapter = new ScheduleAdapter(this);
-        recyclerView.setAdapter(adapter);
-
-        setupSwipeActions();
-        setupFilters();
-    }
-
-    private void setupFilters() {
-        chipGroupFilters.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (checkedIds.isEmpty()) {
-                currentStatus = -1;
-            } else {
-                int id = checkedIds.get(0);
-                if (id == R.id.chipAll) currentStatus = -1;
-                else if (id == R.id.chipPending) currentStatus = 0;
-                else if (id == R.id.chipCompleted) currentStatus = 1;
-            }
-            loadSchedules();
-        });
-    }
-
-    private void setupSwipeActions() {
-        new ItemTouchHelper(new SwipeCallbacks(requireContext()) {
-            @Override
-            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                int position = viewHolder.getAdapterPosition();
-                Schedule schedule = adapter.getCurrentList().get(position);
-
-                if (direction == ItemTouchHelper.LEFT) {
-                    dbHelper.deleteSchedule(schedule.getId());
-                    loadSchedules();
-
-                    Snackbar.make(recyclerView, R.string.schedule_deleted, Snackbar.LENGTH_LONG)
-                            .setAction(R.string.undo, v -> {
-                                dbHelper.addSchedule(schedule);
-                                loadSchedules();
-                            }).show();
-                } else if (direction == ItemTouchHelper.RIGHT) {
-                    schedule.setCompleted(!schedule.isCompleted());
-                    dbHelper.updateSchedule(schedule);
-                    loadSchedules();
-
-                    String message = schedule.isCompleted() ?
-                            getString(R.string.mark_completed) : getString(R.string.mark_incomplete);
-                    Snackbar.make(recyclerView, message, Snackbar.LENGTH_SHORT).show();
-                }
-            }
-        }).attachToRecyclerView(recyclerView);
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        loadSchedules();
-    }
-
-    private void loadSchedules() {
-        if (!isAdded()) return;
-        List<Schedule> allSchedules = dbHelper.searchSchedules(currentQuery, currentCategory, currentStatus, currentPriority, currentSortBy, null);
-        List<Schedule> weeklySchedules = new ArrayList<>();
-        
-        com.example.schedulemanager.utils.PreferenceManager prefManager = new com.example.schedulemanager.utils.PreferenceManager(requireContext());
-        java.util.TimeZone tz = java.util.TimeZone.getTimeZone(prefManager.getTimezone());
-        Calendar calendar = Calendar.getInstance(tz);
-        calendar.set(Calendar.DAY_OF_WEEK, calendar.getFirstDayOfWeek());
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
-        sdf.setTimeZone(tz);
-        
-        List<String> weekDates = new ArrayList<>();
-        for (int i = 0; i < 7; i++) {
-            weekDates.add(sdf.format(calendar.getTime()));
-            calendar.add(Calendar.DAY_OF_YEAR, 1);
-        }
-
-        for (Schedule s : allSchedules) {
-            if (weekDates.contains(s.getDate())) {
-                weeklySchedules.add(s);
-            }
-        }
-        
-        adapter.submitList(weeklySchedules);
-        tvEmpty.setVisibility(weeklySchedules.isEmpty() ? View.VISIBLE : View.GONE);
-        if (weeklySchedules.isEmpty() && !currentQuery.isEmpty()) {
-            tvEmpty.setText(R.string.no_search_results);
-        } else {
-            tvEmpty.setText(R.string.no_schedules);
-        }
     }
 
     @Override
@@ -258,11 +246,15 @@ public class WeeklyFragment extends Fragment implements ScheduleAdapter.OnSchedu
 
     @Override
     public void onScheduleCheckChanged(Schedule schedule, boolean isChecked) {
-        new Thread(() -> {
-            dbHelper.updateSchedule(schedule);
-            if (getActivity() != null) {
-                getActivity().runOnUiThread(this::loadSchedules);
-            }
-        }).start();
+        schedule.setCompleted(isChecked);
+        viewModel.updateSchedule(schedule);
+        WidgetUtils.updateWidget(requireContext());
+        loadSchedules();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
     }
 }

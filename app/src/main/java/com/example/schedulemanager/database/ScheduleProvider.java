@@ -17,10 +17,8 @@ import com.example.schedulemanager.database.ScheduleContract.ScheduleEntry;
 public class ScheduleProvider extends ContentProvider {
 
     private static final String TAG = "ScheduleProvider";
-
     private static final int SCHEDULES = 100;
     private static final int SCHEDULE_ID = 101;
-
     private static final UriMatcher sUriMatcher = new UriMatcher(UriMatcher.NO_MATCH);
 
     static {
@@ -72,6 +70,7 @@ public class ScheduleProvider extends ContentProvider {
         if (match == SCHEDULES) {
             return insertSchedule(uri, values);
         }
+
         throw new IllegalArgumentException("Insertion is not supported for " + uri);
     }
 
@@ -86,6 +85,7 @@ public class ScheduleProvider extends ContentProvider {
         if (getContext() != null) {
             getContext().getContentResolver().notifyChange(uri, null);
         }
+
         return ContentUris.withAppendedId(uri, id);
     }
 
@@ -111,6 +111,7 @@ public class ScheduleProvider extends ContentProvider {
         if (rowsDeleted != 0 && getContext() != null) {
             getContext().getContentResolver().notifyChange(uri, null);
         }
+
         return rowsDeleted;
     }
 
@@ -141,6 +142,7 @@ public class ScheduleProvider extends ContentProvider {
         if (rowsUpdated != 0 && getContext() != null) {
             getContext().getContentResolver().notifyChange(uri, null);
         }
+
         return rowsUpdated;
     }
 

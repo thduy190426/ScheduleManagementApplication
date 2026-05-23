@@ -10,23 +10,20 @@ import com.google.android.material.transition.platform.MaterialContainerTransfor
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.Button;
-import android.widget.ImageView;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.schedulemanager.R;
+import com.example.schedulemanager.adapters.AttachmentAdapter;
 import com.example.schedulemanager.adapters.DetailSubTaskAdapter;
 import com.example.schedulemanager.database.DatabaseHelper;
+import com.example.schedulemanager.databinding.ActivityDetailBinding;
+import com.example.schedulemanager.models.Attachment;
 import com.example.schedulemanager.models.Schedule;
 import com.example.schedulemanager.models.SubTask;
 import com.example.schedulemanager.utils.DateTimeUtils;
@@ -38,11 +35,7 @@ public class DetailActivity extends BaseActivity {
 
     private static final String TAG = "DetailActivity";
 
-    private TextView tvPriority, tvTitle, tvDateTime, tvReminder, tvDescription, tvCategory, tvRecurrence, tvFocusTimer;
-    private Button btnToggleComplete, btnStartFocus;
-    private ImageView ivAttachment;
-    private RecyclerView rvSubTasks;
-    private View cardSubTasks, cardAttachment;
+    private ActivityDetailBinding binding;
     private Schedule schedule;
     private DatabaseHelper dbHelper;
 
@@ -78,7 +71,8 @@ public class DetailActivity extends BaseActivity {
         getWindow().setSharedElementReturnTransition(buildContainerTransform(false));
 
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_detail);
+        binding = ActivityDetailBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         Log.d(TAG, "onCreate");
 
         dbHelper = DatabaseHelper.getInstance(this);
@@ -89,27 +83,12 @@ public class DetailActivity extends BaseActivity {
             return;
         }
 
-        androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
+        setSupportActionBar(binding.toolbar);
         if (getSupportActionBar() != null) {
-            getSupportActionBar().setTitle("");
+            getSupportActionBar().setTitle(R.string.detail_title);
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
-        toolbar.setNavigationOnClickListener(v -> finish());
-
-        tvPriority = findViewById(R.id.tvDetailPriority);
-        tvTitle = findViewById(R.id.tvDetailTitle);
-        tvDateTime = findViewById(R.id.tvDetailDateTime);
-        tvReminder = findViewById(R.id.tvDetailReminder);
-        tvDescription = findViewById(R.id.tvDetailDescription);
-        tvCategory = findViewById(R.id.tvDetailCategory);
-        tvRecurrence = findViewById(R.id.tvDetailRecurrence);
-        btnToggleComplete = findViewById(R.id.btnToggleComplete);
-        tvFocusTimer = findViewById(R.id.tvFocusTimer);
-        btnStartFocus = findViewById(R.id.btnStartFocus);
-        rvSubTasks = findViewById(R.id.rvDetailSubTasks);
-        cardSubTasks = findViewById(R.id.cardSubTasks);
-        cardAttachment = findViewById(R.id.cardAttachment);
-        ivAttachment = findViewById(R.id.ivDetailAttachment);
+        binding.toolbar.setNavigationOnClickListener(v -> finish());
 
         if (savedInstanceState != null) {
             timeLeftInMillis = savedInstanceState.getLong("timeLeftInMillis");
@@ -129,31 +108,23 @@ public class DetailActivity extends BaseActivity {
             }
         }
 
-        ivAttachment.setOnClickListener(v -> {
-            if (schedule.getAttachmentPath() != null) {
-                try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW);
-                    intent.setDataAndType(android.net.Uri.parse(schedule.getAttachmentPath()), "image/*");
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(intent);
-                } catch (Exception e) {
-                    Toast.makeText(this, "Cannot open image", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-
-        rvSubTasks.setLayoutManager(new LinearLayoutManager(this));
+        binding.rvDetailSubTasks.setLayoutManager(new LinearLayoutManager(this));
 
         displaySchedule();
         displaySubTasks();
 
-        btnToggleComplete.setOnClickListener(v -> {
+        if (getIntent().getBooleanExtra("START_POMODORO", false)) {
+            startTimer();
+        }
+
+        binding.btnToggleComplete.setOnClickListener(v -> {
             schedule.setCompleted(!schedule.isCompleted());
             dbHelper.updateSchedule(schedule);
+            com.example.schedulemanager.utils.WidgetUtils.updateWidget(this);
             displaySchedule();
         });
 
-        btnStartFocus.setOnClickListener(v -> {
+        binding.btnStartFocus.setOnClickListener(v -> {
             if (isTimerRunning) {
                 pauseTimer();
             } else {
@@ -161,7 +132,7 @@ public class DetailActivity extends BaseActivity {
             }
         });
 
-        btnStartFocus.setOnLongClickListener(v -> {
+        binding.btnStartFocus.setOnLongClickListener(v -> {
             resetTimer();
             return true;
         });
@@ -187,6 +158,8 @@ public class DetailActivity extends BaseActivity {
                     timeLeftInMillis = BREAK_TIME_IN_MILLIS;
                     Toast.makeText(DetailActivity.this, R.string.focus_finished_msg, Toast.LENGTH_LONG).show();
                     
+                    dbHelper.insertFocusSession(schedule.getId(), (int) (WORK_TIME_IN_MILLIS / 60000));
+                    
                     if (!schedule.isCompleted()) {
                         schedule.setCompleted(true);
                         dbHelper.updateSchedule(schedule);
@@ -199,12 +172,12 @@ public class DetailActivity extends BaseActivity {
                 }
                 
                 updateCountDownText();
-                btnStartFocus.setText(R.string.start_focus);
+                binding.btnStartFocus.setText(R.string.start_focus);
             }
         }.start();
 
         isTimerRunning = true;
-        btnStartFocus.setText(isBreakMode ? R.string.stop_break : R.string.stop_focus);
+        binding.btnStartFocus.setText(isBreakMode ? R.string.stop_break : R.string.stop_focus);
     }
 
     private void pauseTimer() {
@@ -212,7 +185,7 @@ public class DetailActivity extends BaseActivity {
             countDownTimer.cancel();
         }
         isTimerRunning = false;
-        btnStartFocus.setText(R.string.start_focus);
+        binding.btnStartFocus.setText(R.string.start_focus);
     }
 
     private void resetTimer() {
@@ -228,11 +201,11 @@ public class DetailActivity extends BaseActivity {
         int seconds = (int) (timeLeftInMillis / 1000) % 60;
 
         String timeLeftFormatted = String.format(java.util.Locale.getDefault(), "%02d:%02d", minutes, seconds);
-        tvFocusTimer.setText(timeLeftFormatted);
+        binding.tvFocusTimer.setText(timeLeftFormatted);
         
-        tvFocusTimer.setTextColor(isBreakMode ? 
+        binding.tvFocusTimer.setTextColor(isBreakMode ? 
                 ContextCompat.getColor(this, R.color.green) : 
-                com.google.android.material.color.MaterialColors.getColor(tvFocusTimer, com.google.android.material.R.attr.colorPrimary));
+                ContextCompat.getColor(this, R.color.white));
     }
 
     private void playAlertSound() {
@@ -278,9 +251,9 @@ public class DetailActivity extends BaseActivity {
     }
 
     private void displaySchedule() {
-        tvTitle.setText(schedule.getTitle());
-        tvPriority.setText(getString(schedule.getPriority().getLabelResId()));
-        tvPriority.setBackgroundTintList(ContextCompat.getColorStateList(this, schedule.getPriority().getColorResId()));
+        binding.tvDetailTitle.setText(schedule.getTitle());
+        binding.tvDetailPriority.setText(getString(schedule.getPriority().getLabelResId()));
+        binding.tvDetailPriority.setBackgroundTintList(ContextCompat.getColorStateList(this, schedule.getPriority().getColorResId()));
 
         if (schedule.getCategory() != null) {
             String label = getString(schedule.getCategory().getLabelResId());
@@ -288,56 +261,81 @@ public class DetailActivity extends BaseActivity {
                     schedule.getCustomCategory() != null && !schedule.getCustomCategory().isEmpty()) {
                 label = schedule.getCustomCategory();
             }
-            tvCategory.setText(label);
-            tvCategory.setVisibility(android.view.View.VISIBLE);
+            binding.tvDetailCategory.setText(label);
+            binding.tvDetailCategory.setVisibility(android.view.View.VISIBLE);
         } else {
-            tvCategory.setVisibility(android.view.View.GONE);
+            binding.tvDetailCategory.setVisibility(android.view.View.GONE);
         }
 
         if (schedule.getRecurrence() != null && schedule.getRecurrence() != com.example.schedulemanager.models.Recurrence.NONE) {
-            tvRecurrence.setText(getString(R.string.repeats_label, getString(schedule.getRecurrence().getLabelResId())));
-            tvRecurrence.setVisibility(android.view.View.VISIBLE);
+            binding.tvDetailRecurrence.setText(getString(R.string.repeats_label, getString(schedule.getRecurrence().getLabelResId())));
+            binding.tvDetailRecurrence.setVisibility(android.view.View.VISIBLE);
         } else {
-            tvRecurrence.setVisibility(android.view.View.GONE);
+            binding.tvDetailRecurrence.setVisibility(android.view.View.GONE);
         }
         
         String dateTime = DateTimeUtils.formatDisplayDate(schedule.getDate()) + " | " + 
                          schedule.getStartTime() + " - " + schedule.getEndTime();
-        tvDateTime.setText(dateTime);
+        binding.tvDetailDateTime.setText(dateTime);
         
-        tvReminder.setText(schedule.getReminderMinutes() > 0 ? 
-                getString(R.string.reminder_info_label) + ": " + schedule.getReminderMinutes() + " minutes before" : getString(R.string.never));
+        binding.tvDetailReminder.setText(schedule.getReminderMinutes() > 0 ? 
+                getString(R.string.reminder_info_label) + ": " + getString(R.string.reminder_minutes_before, schedule.getReminderMinutes()) : getString(R.string.never));
         
-        tvDescription.setText(schedule.getDescription().isEmpty() ? 
+        binding.tvDetailDescription.setText(schedule.getDescription().isEmpty() ? 
                 getString(R.string.no_description) : schedule.getDescription());
 
-        if (schedule.getAttachmentPath() != null && !schedule.getAttachmentPath().isEmpty()) {
-            cardAttachment.setVisibility(View.VISIBLE);
-            try {
-                ivAttachment.setImageURI(android.net.Uri.parse(schedule.getAttachmentPath()));
-            } catch (Exception e) {
-                Log.e(TAG, "Error loading attachment", e);
-                cardAttachment.setVisibility(View.GONE);
-            }
-        } else {
-            cardAttachment.setVisibility(View.GONE);
-        }
-
+        displayAttachments();
         displaySubTasks();
 
-        btnToggleComplete.setText(schedule.isCompleted() ? getString(R.string.mark_incomplete) : getString(R.string.mark_completed));
+        binding.btnToggleComplete.setText(schedule.isCompleted() ? getString(R.string.mark_incomplete) : getString(R.string.mark_completed));
+    }
+
+    private void displayAttachments() {
+        if (schedule.getAttachments() != null && !schedule.getAttachments().isEmpty()) {
+            binding.cardAttachment.setVisibility(View.VISIBLE);
+            AttachmentAdapter adapter = new AttachmentAdapter(new AttachmentAdapter.OnAttachmentClickListener() {
+                @Override
+                public void onAttachmentClick(Attachment attachment) {
+                    openAttachment(attachment);
+                }
+
+                @Override
+                public void onRemoveClick(int position) {}
+            });
+            adapter.setEditMode(false);
+            adapter.submitList(schedule.getAttachments());
+            binding.rvDetailAttachments.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+            binding.rvDetailAttachments.setAdapter(adapter);
+        } else {
+            binding.cardAttachment.setVisibility(View.GONE);
+        }
+    }
+
+    private void openAttachment(Attachment attachment) {
+        try {
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this, 
+                    getApplicationContext().getPackageName() + ".provider", 
+                    new java.io.File(attachment.getFilePath()));
+            
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, getContentResolver().getType(uri));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Cannot open file", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void displaySubTasks() {
         java.util.List<SubTask> subTasks = dbHelper.getSubTasksForSchedule(schedule.getId());
         if (subTasks != null && !subTasks.isEmpty()) {
-            cardSubTasks.setVisibility(View.VISIBLE);
+            binding.cardSubTasks.setVisibility(View.VISIBLE);
             DetailSubTaskAdapter adapter = new DetailSubTaskAdapter(subTasks, (subTask, isCompleted) -> {
                 dbHelper.updateSubTask(subTask);
             });
-            rvSubTasks.setAdapter(adapter);
+            binding.rvDetailSubTasks.setAdapter(adapter);
         } else {
-            cardSubTasks.setVisibility(View.GONE);
+            binding.cardSubTasks.setVisibility(View.GONE);
         }
     }
 
@@ -370,8 +368,10 @@ public class DetailActivity extends BaseActivity {
                 .setTitle(R.string.delete_confirm_title)
                 .setMessage(R.string.delete_confirm_msg)
                 .setPositiveButton(R.string.yes, (dialog, which) -> {
+                    com.example.schedulemanager.utils.CalendarSyncHelper.deleteFromSystemCalendar(this, schedule.getCalendarEventId());
                     dbHelper.deleteSchedule(schedule.getId());
                     ReminderScheduler.cancelReminder(this, schedule.getId());
+                    com.example.schedulemanager.utils.WidgetUtils.updateWidget(this);
                     finish();
                 })
                 .setNegativeButton(R.string.no, null)

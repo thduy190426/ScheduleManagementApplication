@@ -15,12 +15,12 @@ public class BootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
-            Log.d(TAG, "Device booted. Enqueuing work to reschedule alarms!");
-            
-            OneTimeWorkRequest rescheduleRequest = new OneTimeWorkRequest.Builder(RescheduleWorker.class)
-                    .build();
-            
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) ||
+            Intent.ACTION_TIME_CHANGED.equals(action) ||
+            Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            Log.d(TAG, "System event received: " + action + ". Enqueuing work to reschedule alarms!");
+            OneTimeWorkRequest rescheduleRequest = new OneTimeWorkRequest.Builder(RescheduleWorker.class).build();
             WorkManager.getInstance(context).enqueue(rescheduleRequest);
         }
     }

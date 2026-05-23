@@ -47,7 +47,7 @@ public class DetailSubTaskAdapter extends RecyclerView.Adapter<DetailSubTaskAdap
         return subTasks.size();
     }
 
-    class ViewHolder extends RecyclerView.ViewHolder {
+    public class ViewHolder extends RecyclerView.ViewHolder {
         CheckBox checkBox;
         TextView tvTitle;
 

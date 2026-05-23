@@ -24,7 +24,7 @@
             android:id="@+id/item_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/white"
+            android:textColor="@color/text_primary"
             android:textSize="14sp"
             android:textStyle="bold"
             android:maxLines="1"
@@ -40,7 +40,7 @@
                 android:id="@+id/item_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#BBBBBB"
+                android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
 
             <TextView
@@ -52,9 +52,21 @@
                 android:paddingHorizontal="4dp"
                 android:paddingVertical="1dp"
                 android:textColor="@color/white"
-                android:textSize="10sp" />
+                android:textSize="10sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/item_pomodoro_icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="8dp"
+        android:src="@android:drawable/ic_lock_idle_alarm"
+        android:padding="2dp"
+        android:contentDescription="@string/start_focus"
+        android:tint="@color/primary" />
 
     <ImageView
         android:id="@+id/item_status_icon"

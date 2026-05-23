@@ -15,23 +15,11 @@
             app:title="@string/settings_reminder_sound"
             app:summary="@string/settings_reminder_sound_summary" />
 
-        <SwitchPreferenceCompat
-            app:defaultValue="false"
-            app:key="dnd_enabled"
-            app:title="@string/settings_dnd"
-            app:summary="@string/settings_dnd_summary" />
-
         <Preference
-            app:dependency="dnd_enabled"
-            app:key="dnd_start_time"
-            app:title="@string/settings_dnd_start"
-            app:defaultValue="22:00" />
-
-        <Preference
-            app:dependency="dnd_enabled"
-            app:key="dnd_end_time"
-            app:title="@string/settings_dnd_end"
-            app:defaultValue="07:00" />
+            app:dependency="reminder_sound"
+            app:key="select_reminder_sound"
+            app:title="@string/settings_select_sound"
+            app:summary="@string/settings_select_sound_summary" />
 
         <ListPreference
             app:defaultValue="0"
@@ -77,6 +65,15 @@
             app:key="pin_lock_enabled"
             app:title="@string/enable_pin_title"
             app:summary="@string/enable_pin_summary" />
+
+        <ListPreference
+            app:defaultValue="4"
+            app:dependency="pin_lock_enabled"
+            app:entries="@array/pin_length_entries"
+            app:entryValues="@array/pin_length_values"
+            app:key="pin_length"
+            app:title="@string/pin_length_title"
+            app:useSimpleSummaryProvider="true" />
 
         <Preference
             app:dependency="pin_lock_enabled"

@@ -5,6 +5,8 @@ import android.os.Parcelable;
 
 import androidx.annotation.NonNull;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 public class Schedule implements Parcelable {
@@ -17,11 +19,19 @@ public class Schedule implements Parcelable {
     private Priority priority;
     private Category category;
     private Recurrence recurrence;
+    private int recurrenceInterval = 1;
+    private String recurrenceDays;
     private boolean isCompleted;
     private int reminderMinutes;
     private String createdAt;
     private String customCategory;
+    private int categoryColor;
+    private String categoryIcon;
     private String attachmentPath;
+    private long calendarEventId = -1;
+    private boolean isOverdue;
+    private List<Attachment> attachments = new ArrayList<>();
+    private List<SubTask> subTasks = new ArrayList<>();
 
     public Schedule() {
     }
@@ -39,11 +49,17 @@ public class Schedule implements Parcelable {
         category = categoryStr != null ? Category.valueOf(categoryStr) : Category.OTHER;
         String recurrenceStr = in.readString();
         recurrence = recurrenceStr != null ? Recurrence.valueOf(recurrenceStr) : Recurrence.NONE;
+        recurrenceInterval = in.readInt();
+        recurrenceDays = in.readString();
         isCompleted = in.readByte() != 0;
         reminderMinutes = in.readInt();
         createdAt = in.readString();
         customCategory = in.readString();
+        categoryColor = in.readInt();
+        categoryIcon = in.readString();
         attachmentPath = in.readString();
+        attachments = in.createTypedArrayList(Attachment.CREATOR);
+        subTasks = in.createTypedArrayList(SubTask.CREATOR);
     }
 
     public static final Creator<Schedule> CREATOR = new Creator<Schedule>() {
@@ -69,11 +85,17 @@ public class Schedule implements Parcelable {
         dest.writeString(priority != null ? priority.name() : Priority.LOW.name());
         dest.writeString(category != null ? category.name() : Category.OTHER.name());
         dest.writeString(recurrence != null ? recurrence.name() : Recurrence.NONE.name());
+        dest.writeInt(recurrenceInterval);
+        dest.writeString(recurrenceDays);
         dest.writeByte((byte) (isCompleted ? 1 : 0));
         dest.writeInt(reminderMinutes);
         dest.writeString(createdAt);
         dest.writeString(customCategory);
+        dest.writeInt(categoryColor);
+        dest.writeString(categoryIcon);
         dest.writeString(attachmentPath);
+        dest.writeTypedList(attachments);
+        dest.writeTypedList(subTasks);
     }
 
     @Override
@@ -108,6 +130,12 @@ public class Schedule implements Parcelable {
     public Recurrence getRecurrence() { return recurrence; }
     public void setRecurrence(Recurrence recurrence) { this.recurrence = recurrence; }
 
+    public int getRecurrenceInterval() { return recurrenceInterval; }
+    public void setRecurrenceInterval(int recurrenceInterval) { this.recurrenceInterval = recurrenceInterval; }
+
+    public String getRecurrenceDays() { return recurrenceDays; }
+    public void setRecurrenceDays(String recurrenceDays) { this.recurrenceDays = recurrenceDays; }
+
     public boolean isCompleted() { return isCompleted; }
     public void setCompleted(boolean completed) { isCompleted = completed; }
 
@@ -120,8 +148,26 @@ public class Schedule implements Parcelable {
     public String getCustomCategory() { return customCategory; }
     public void setCustomCategory(String customCategory) { this.customCategory = customCategory; }
 
+    public int getCategoryColor() { return categoryColor; }
+    public void setCategoryColor(int categoryColor) { this.categoryColor = categoryColor; }
+
+    public String getCategoryIcon() { return categoryIcon; }
+    public void setCategoryIcon(String categoryIcon) { this.categoryIcon = categoryIcon; }
+
     public String getAttachmentPath() { return attachmentPath; }
     public void setAttachmentPath(String attachmentPath) { this.attachmentPath = attachmentPath; }
+
+    public long getCalendarEventId() { return calendarEventId; }
+    public void setCalendarEventId(long calendarEventId) { this.calendarEventId = calendarEventId; }
+
+    public boolean isOverdue() { return isOverdue; }
+    public void setOverdue(boolean overdue) { isOverdue = overdue; }
+
+    public List<Attachment> getAttachments() { return attachments; }
+    public void setAttachments(List<Attachment> attachments) { this.attachments = attachments; }
+
+    public List<SubTask> getSubTasks() { return subTasks; }
+    public void setSubTasks(List<SubTask> subTasks) { this.subTasks = subTasks; }
 
     @NonNull
     @Override
@@ -151,13 +197,19 @@ public class Schedule implements Parcelable {
                 priority == schedule.priority &&
                 category == schedule.category &&
                 recurrence == schedule.recurrence &&
+                recurrenceInterval == schedule.recurrenceInterval &&
+                Objects.equals(recurrenceDays, schedule.recurrenceDays) &&
                 Objects.equals(customCategory, schedule.customCategory) &&
-                Objects.equals(attachmentPath, schedule.attachmentPath);
+                categoryColor == schedule.categoryColor &&
+                Objects.equals(categoryIcon, schedule.categoryIcon) &&
+                Objects.equals(attachmentPath, schedule.attachmentPath) &&
+                Objects.equals(attachments, schedule.attachments) &&
+                Objects.equals(subTasks, schedule.subTasks);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, title, description, date, startTime, endTime, priority, category, recurrence, isCompleted, reminderMinutes, customCategory, attachmentPath);
+        return Objects.hash(id, title, description, date, startTime, endTime, priority, category, recurrence, recurrenceInterval, recurrenceDays, isCompleted, reminderMinutes, customCategory, categoryColor, categoryIcon, attachmentPath, attachments, subTasks);
     }
 
     public static class Builder {
@@ -172,11 +224,17 @@ public class Schedule implements Parcelable {
         public Builder priority(Priority priority) { schedule.priority = priority; return this; }
         public Builder category(Category category) { schedule.category = category; return this; }
         public Builder recurrence(Recurrence recurrence) { schedule.recurrence = recurrence; return this; }
+        public Builder recurrenceInterval(int interval) { schedule.recurrenceInterval = interval; return this; }
+        public Builder recurrenceDays(String days) { schedule.recurrenceDays = days; return this; }
         public Builder isCompleted(boolean isCompleted) { schedule.isCompleted = isCompleted; return this; }
         public Builder reminderMinutes(int reminderMinutes) { schedule.reminderMinutes = reminderMinutes; return this; }
         public Builder createdAt(String createdAt) { schedule.createdAt = createdAt; return this; }
         public Builder customCategory(String customCategory) { schedule.customCategory = customCategory; return this; }
+        public Builder categoryColor(int color) { schedule.categoryColor = color; return this; }
+        public Builder categoryIcon(String icon) { schedule.categoryIcon = icon; return this; }
         public Builder attachmentPath(String attachmentPath) { schedule.attachmentPath = attachmentPath; return this; }
+        public Builder attachments(List<Attachment> attachments) { schedule.attachments = attachments; return this; }
+        public Builder subTasks(List<SubTask> subTasks) { schedule.subTasks = subTasks; return this; }
 
         public Schedule build() { return schedule; }
     }

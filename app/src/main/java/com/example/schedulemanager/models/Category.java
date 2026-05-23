@@ -34,6 +34,7 @@ public enum Category {
         if (value >= 0 && value < values().length) {
             return values()[value];
         }
+
         return OTHER;
     }
 

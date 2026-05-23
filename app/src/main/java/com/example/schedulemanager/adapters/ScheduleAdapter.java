@@ -4,9 +4,6 @@ import android.graphics.Paint;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
-import android.widget.ImageView;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -14,7 +11,11 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.example.schedulemanager.R;
+import com.example.schedulemanager.databinding.ItemScheduleBinding;
+import com.example.schedulemanager.models.Attachment;
 import com.example.schedulemanager.models.Schedule;
 
 public class ScheduleAdapter extends ListAdapter<Schedule, ScheduleAdapter.ScheduleViewHolder> {
@@ -41,8 +42,8 @@ public class ScheduleAdapter extends ListAdapter<Schedule, ScheduleAdapter.Sched
     @NonNull
     @Override
     public ScheduleViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_schedule, parent, false);
-        return new ScheduleViewHolder(view);
+        ItemScheduleBinding binding = ItemScheduleBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+        return new ScheduleViewHolder(binding);
     }
 
     @Override
@@ -50,34 +51,22 @@ public class ScheduleAdapter extends ListAdapter<Schedule, ScheduleAdapter.Sched
         holder.bind(getItem(position), clickListener);
     }
 
-    static class ScheduleViewHolder extends RecyclerView.ViewHolder {
-        private final View cardView;
-        private final View priorityIndicator;
-        private final TextView tvTitle;
-        private final TextView tvTime;
-        private final TextView tvCategory;
-        private final CheckBox cbCompleted;
-        private final ImageView ivHasAttachment;
-        private final TextView tvStatus;
+    public static class ScheduleViewHolder extends RecyclerView.ViewHolder {
+        private final ItemScheduleBinding binding;
+        private static final java.util.Map<String, Integer> iconIdCache = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final java.util.Map<Integer, android.graphics.drawable.Drawable> tintedIconCache = new java.util.concurrent.ConcurrentHashMap<>();
 
-        public ScheduleViewHolder(@NonNull View itemView) {
-            super(itemView);
-            cardView = itemView.findViewById(R.id.cardSchedule);
-            priorityIndicator = itemView.findViewById(R.id.priorityIndicator);
-            tvTitle = itemView.findViewById(R.id.tvTitle);
-            tvTime = itemView.findViewById(R.id.tvTime);
-            tvCategory = itemView.findViewById(R.id.tvCategory);
-            tvStatus = itemView.findViewById(R.id.tvStatus);
-            cbCompleted = itemView.findViewById(R.id.cbCompleted);
-            ivHasAttachment = itemView.findViewById(R.id.ivHasAttachment);
+        public ScheduleViewHolder(@NonNull ItemScheduleBinding binding) {
+            super(binding.getRoot());
+            this.binding = binding;
         }
 
         public void bind(Schedule schedule, OnScheduleClickListener listener) {
-            tvTitle.setText(schedule.getTitle());
-            tvTime.setText(String.format("%s | %s - %s", schedule.getDate(), schedule.getStartTime(), schedule.getEndTime()));
-            priorityIndicator.setBackgroundColor(ContextCompat.getColor(itemView.getContext(), schedule.getPriority().getColorResId()));
+            binding.tvTitle.setText(schedule.getTitle());
+            binding.tvTime.setText(schedule.getDate() + " | " + schedule.getStartTime() + " - " + schedule.getEndTime());
+            binding.priorityIndicator.setBackgroundColor(ContextCompat.getColor(itemView.getContext(), schedule.getPriority().getColorResId()));
             
-            cardView.setTransitionName("schedule_card_" + schedule.getId());
+            binding.cardSchedule.setTransitionName("schedule_card_" + schedule.getId());
             
             if (schedule.getCategory() != null) {
                 String label = itemView.getContext().getString(schedule.getCategory().getLabelResId());
@@ -87,57 +76,101 @@ public class ScheduleAdapter extends ListAdapter<Schedule, ScheduleAdapter.Sched
                 if (schedule.getCategory() == com.example.schedulemanager.models.Category.OTHER &&
                         schedule.getCustomCategory() != null && !schedule.getCustomCategory().isEmpty()) {
                     label = schedule.getCustomCategory();
-                    com.example.schedulemanager.database.DatabaseHelper dbHelper = com.example.schedulemanager.database.DatabaseHelper.getInstance(itemView.getContext());
-                    com.example.schedulemanager.models.CustomCategory custom = dbHelper.getCustomCategoryByName(label);
-                    if (custom != null) {
-                        categoryColor = custom.getColor();
-                        iconResId = itemView.getContext().getResources().getIdentifier(custom.getIconName(), "drawable", itemView.getContext().getPackageName());
+                    
+                    if (schedule.getCategoryColor() != 0) {
+                        categoryColor = schedule.getCategoryColor();
+                    }
+                    
+                    String iconName = schedule.getCategoryIcon();
+                    if (iconName != null && !iconName.isEmpty()) {
+                        Integer cachedId = iconIdCache.get(iconName);
+                        if (cachedId != null) {
+                            iconResId = cachedId;
+                        } else {
+                            iconResId = itemView.getContext().getResources().getIdentifier(iconName, "drawable", itemView.getContext().getPackageName());
+                            if (iconResId != 0) iconIdCache.put(iconName, iconResId);
+                        }
                     }
                 }
 
-                tvCategory.setText(label);
-                tvCategory.setVisibility(View.VISIBLE);
-                android.graphics.drawable.GradientDrawable drawable = (android.graphics.drawable.GradientDrawable) tvCategory.getBackground();
-                drawable.setColor(categoryColor);
+                binding.tvCategory.setText(label);
+                binding.tvCategory.setVisibility(View.VISIBLE);
+                android.graphics.drawable.GradientDrawable drawable = (android.graphics.drawable.GradientDrawable) binding.tvCategory.getBackground();
+                if (drawable != null) {
+                    drawable.setColor(categoryColor);
+                }
 
                 if (iconResId != 0) {
-                    android.graphics.drawable.Drawable icon = ContextCompat.getDrawable(itemView.getContext(), iconResId);
+                    android.graphics.drawable.Drawable icon = tintedIconCache.get(iconResId);
+                    if (icon == null) {
+                        icon = ContextCompat.getDrawable(itemView.getContext(), iconResId);
+                        if (icon != null) {
+                            icon = icon.mutate();
+                            icon.setTint(android.graphics.Color.WHITE);
+                            tintedIconCache.put(iconResId, icon);
+                        }
+                    }
+                    
                     if (icon != null) {
-                        icon.setTint(android.graphics.Color.WHITE);
-                        tvCategory.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null);
-                        tvCategory.setCompoundDrawablePadding(8);
+                        binding.tvCategory.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null);
+                        binding.tvCategory.setCompoundDrawablePadding(8);
                     }
                 } else {
-                    tvCategory.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
+                    binding.tvCategory.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
                 }
             } else {
-                tvCategory.setVisibility(View.GONE);
+                binding.tvCategory.setVisibility(View.GONE);
             }
 
-            if (ivHasAttachment != null) {
-                ivHasAttachment.setVisibility(schedule.getAttachmentPath() != null && !schedule.getAttachmentPath().isEmpty() ? View.VISIBLE : View.GONE);
-            }
+            boolean hasAttachment = (schedule.getAttachmentPath() != null && !schedule.getAttachmentPath().isEmpty()) ||
+                                   (schedule.getAttachments() != null && !schedule.getAttachments().isEmpty());
+            binding.ivHasAttachment.setVisibility(hasAttachment ? View.VISIBLE : View.GONE);
 
-            if (!schedule.isCompleted() && com.example.schedulemanager.utils.DateTimeUtils.isDateInPast(schedule.getDate(), schedule.getEndTime(), itemView.getContext())) {
-                tvStatus.setVisibility(View.VISIBLE);
-                tvStatus.setText(R.string.overdue);
-                tvStatus.setBackgroundResource(R.drawable.bg_overdue_chip);
+            // Tối ưu UI: Hiển thị thumbnail preview bằng Glide nếu có ảnh
+            String imagePath = null;
+            if (schedule.getAttachments() != null) {
+                for (Attachment att : schedule.getAttachments()) {
+                    if ("image".equals(att.getFileType())) {
+                        imagePath = att.getFilePath();
+                        break;
+                    }
+                }
+            }
+            
+            if (imagePath != null) {
+                binding.ivThumbnail.setVisibility(View.VISIBLE);
+                Glide.with(itemView.getContext())
+                        .load(imagePath)
+                        .diskCacheStrategy(DiskCacheStrategy.ALL)
+                        .centerCrop()
+                        .override(100, 100) // Downsample để tiết kiệm RAM
+                        .placeholder(R.drawable.bg_category_chip)
+                        .into(binding.ivThumbnail);
             } else {
-                tvStatus.setVisibility(View.GONE);
+                binding.ivThumbnail.setVisibility(View.GONE);
+                Glide.with(itemView.getContext()).clear(binding.ivThumbnail);
             }
 
-            cbCompleted.setOnCheckedChangeListener(null);
-            cbCompleted.setChecked(schedule.isCompleted());
+            if (schedule.isOverdue()) {
+                binding.tvStatus.setVisibility(View.VISIBLE);
+                binding.tvStatus.setText(R.string.overdue);
+                binding.tvStatus.setBackgroundResource(R.drawable.bg_overdue_chip);
+            } else {
+                binding.tvStatus.setVisibility(View.GONE);
+            }
+
+            binding.cbCompleted.setOnCheckedChangeListener(null);
+            binding.cbCompleted.setChecked(schedule.isCompleted());
 
             updateTextStyles(schedule.isCompleted());
 
-            cbCompleted.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            binding.cbCompleted.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 schedule.setCompleted(isChecked);
                 updateTextStyles(isChecked);
                 listener.onScheduleCheckChanged(schedule, isChecked);
             });
 
-            itemView.setOnClickListener(v -> listener.onScheduleClick(schedule, cardView));
+            itemView.setOnClickListener(v -> listener.onScheduleClick(schedule, binding.cardSchedule));
             itemView.setOnLongClickListener(v -> {
                 listener.onScheduleLongClick(schedule);
                 return true;
@@ -146,11 +179,11 @@ public class ScheduleAdapter extends ListAdapter<Schedule, ScheduleAdapter.Sched
 
         private void updateTextStyles(boolean isCompleted) {
             if (isCompleted) {
-                tvTitle.setPaintFlags(tvTitle.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-                tvTitle.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.completed_gray));
+                binding.tvTitle.setPaintFlags(binding.tvTitle.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                binding.tvTitle.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.completed_gray));
             } else {
-                tvTitle.setPaintFlags(tvTitle.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
-                tvTitle.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.text_primary));
+                binding.tvTitle.setPaintFlags(binding.tvTitle.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
+                binding.tvTitle.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.text_primary));
             }
         }
     }

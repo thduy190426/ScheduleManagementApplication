@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.os.PowerManager;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -22,10 +23,9 @@ import com.example.schedulemanager.utils.NotificationHelper;
 import com.example.schedulemanager.utils.PreferenceManager;
 import com.example.schedulemanager.utils.ReminderScheduler;
 
-import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class ReminderReceiver extends BroadcastReceiver {
@@ -34,6 +34,7 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        context = com.example.schedulemanager.utils.LocaleHelper.onAttach(context);
         String action = intent.getAction();
         Schedule schedule = intent.getParcelableExtra(IntentKeys.EXTRA_SCHEDULE);
         
@@ -42,6 +43,9 @@ public class ReminderReceiver extends BroadcastReceiver {
             return;
         } else if (IntentKeys.ACTION_SNOOZE.equals(action)) {
             handleSnooze(context, schedule);
+            return;
+        } else if (IntentKeys.ACTION_DELETE.equals(action)) {
+            handleDelete(context, schedule);
             return;
         }
 
@@ -58,11 +62,6 @@ public class ReminderReceiver extends BroadcastReceiver {
 
         PreferenceManager prefManager = new PreferenceManager(context);
         
-        if (isDndActive(prefManager)) {
-            Log.d(TAG, "DND is active. Skipping notification.");
-            return;
-        }
-
         Intent detailIntent = new Intent(context, DetailActivity.class);
         detailIntent.putExtra(IntentKeys.EXTRA_SCHEDULE, schedule);
         detailIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -77,33 +76,130 @@ public class ReminderReceiver extends BroadcastReceiver {
         );
 
         boolean soundEnabled = prefManager.isReminderSoundEnabled();
+        String channelId = soundEnabled ? NotificationHelper.CHANNEL_ID : NotificationHelper.CHANNEL_ID_SILENT;
 
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_category)
+        android.graphics.Bitmap largeIcon = android.graphics.BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher);
+
+        List<com.example.schedulemanager.models.Attachment> attachments = schedule.getAttachments();
+        String description = schedule.getDescription();
+        if (description == null || description.isEmpty()) {
+            description = context.getString(R.string.no_description);
+        }
+        
+        String contentText = description;
+        if (attachments != null && !attachments.isEmpty()) {
+            contentText = "[" + attachments.size() + " " + context.getString(R.string.attachments_label) + "] " + contentText;
+        }
+
+        boolean isReminder = intent.getBooleanExtra("is_reminder", false);
+        String subText = null;
+        if (isReminder && schedule.getReminderMinutes() > 0) {
+            subText = context.getString(R.string.notification_pre_reminder_label, schedule.getReminderMinutes());
+        }
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setLargeIcon(largeIcon)
                 .setContentTitle(schedule.getTitle())
-                .setContentText(context.getString(R.string.notification_reminder_msg, schedule.getReminderMinutes()))
+                .setContentText(contentText)
+                .setSubText(subText)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setNumber(1)
+                .setColor(context.getColor(R.color.primary))
                 .setContentIntent(pendingIntent);
+        
+        if (attachments != null && !attachments.isEmpty()) {
+            com.example.schedulemanager.models.Attachment firstAtt = attachments.get(0);
+            
+            if ("image".equals(firstAtt.getFileType())) {
+                try {
+                    android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+                    options.inJustDecodeBounds = true;
+                    android.graphics.BitmapFactory.decodeFile(firstAtt.getFilePath(), options);
+                    
+                    options.inSampleSize = calculateInSampleSize(options, 512, 512);
+                    options.inJustDecodeBounds = false;
+                    
+                    android.graphics.Bitmap attachedBitmap = android.graphics.BitmapFactory.decodeFile(firstAtt.getFilePath(), options);
+                    if (attachedBitmap != null) {
+                        builder.setStyle(new NotificationCompat.BigPictureStyle()
+                                .bigPicture(attachedBitmap)
+                                .bigLargeIcon((android.graphics.Bitmap) null) 
+                                .setBigContentTitle(schedule.getTitle())
+                                .setSummaryText(description));
+                        builder.setLargeIcon(attachedBitmap); 
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Error loading attachment bitmap!", e);
+                }
+            } else {
+                String info = context.getString(R.string.attachments_label) + ": " + attachments.size() + " file(s)";
+                if ("pdf".equals(firstAtt.getFileType())) {
+                    info = "PDF: " + new java.io.File(firstAtt.getFilePath()).getName();
+                } else if ("audio".equals(firstAtt.getFileType())) {
+                    info = "Audio: " + new java.io.File(firstAtt.getFilePath()).getName();
+                }
 
-        Intent snoozeIntent = new Intent(context, ReminderReceiver.class);
-        snoozeIntent.setAction(IntentKeys.ACTION_SNOOZE);
-        snoozeIntent.putExtra(IntentKeys.EXTRA_SCHEDULE, schedule);
-        PendingIntent snoozePendingIntent = PendingIntent.getBroadcast(context, schedule.getId() + 1000, snoozeIntent, flags);
-        builder.addAction(R.drawable.ic_edit, context.getString(R.string.notification_action_snooze), snoozePendingIntent);
-
+                builder.setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(schedule.getTitle()).bigText(info + "\n\n" + description));
+                
+                int iconRes = R.drawable.ic_category;
+                if ("pdf".equals(firstAtt.getFileType())) iconRes = android.R.drawable.ic_menu_edit;
+                builder.setLargeIcon(android.graphics.BitmapFactory.decodeResource(context.getResources(), iconRes));
+            }
+            
+            try {
+                android.net.Uri fileUri = androidx.core.content.FileProvider.getUriForFile(context, 
+                        context.getPackageName() + ".provider", 
+                        new java.io.File(firstAtt.getFilePath()));
+                
+                Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+                viewIntent.setDataAndType(fileUri, context.getContentResolver().getType(fileUri));
+                viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                
+                PendingIntent viewPendingIntent = PendingIntent.getActivity(context, schedule.getId() + 4000, 
+                        viewIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                
+                builder.addAction(R.drawable.ic_category, context.getString(R.string.attachment_preview), viewPendingIntent);
+            } catch (Exception e) {
+                Log.e(TAG, "Error creating view intent!", e);
+            }
+        } else {
+            builder.setStyle(new NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(schedule.getTitle())
+                    .bigText(description));
+        }
+        
         Intent completeIntent = new Intent(context, ReminderReceiver.class);
         completeIntent.setAction(IntentKeys.ACTION_MARK_COMPLETED);
         completeIntent.putExtra(IntentKeys.EXTRA_SCHEDULE, schedule);
         PendingIntent completePendingIntent = PendingIntent.getBroadcast(context, schedule.getId() + 2000, completeIntent, flags);
         builder.addAction(R.drawable.ic_check, context.getString(R.string.notification_action_done), completePendingIntent);
+        
+        Intent snoozeIntent = new Intent(context, ReminderReceiver.class);
+        snoozeIntent.setAction(IntentKeys.ACTION_SNOOZE);
+        snoozeIntent.putExtra(IntentKeys.EXTRA_SCHEDULE, schedule);
+        PendingIntent snoozePendingIntent = PendingIntent.getBroadcast(context, schedule.getId() + 1000, snoozeIntent, flags);
+        builder.addAction(R.drawable.ic_edit, context.getString(R.string.notification_action_snooze), snoozePendingIntent);
+        
+        Intent deleteIntent = new Intent(context, ReminderReceiver.class);
+        deleteIntent.setAction(IntentKeys.ACTION_DELETE);
+        deleteIntent.putExtra(IntentKeys.EXTRA_SCHEDULE, schedule);
+        PendingIntent deletePendingIntent = PendingIntent.getBroadcast(context, schedule.getId() + 3000, deleteIntent, flags);
+        builder.addAction(R.drawable.ic_delete, context.getString(R.string.delete), deletePendingIntent);
 
         if (soundEnabled) {
-            Uri alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            String soundUriStr = prefManager.getReminderSoundUri();
+            Uri alarmSound = (soundUriStr != null && !soundUriStr.isEmpty()) 
+                    ? Uri.parse(soundUriStr) 
+                    : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             builder.setSound(alarmSound);
-            builder.setDefaults(NotificationCompat.DEFAULT_VIBRATE);
+            builder.setDefaults(NotificationCompat.DEFAULT_ALL);
         }
+
+        wakeUpScreen(context);
 
         NotificationManagerCompat notificationManager = NotificationManagerCompat.from(context);
         try {
@@ -115,6 +211,28 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (schedule.getRecurrence() != null && schedule.getRecurrence() != Recurrence.NONE) {
             handleRecurrence(context, schedule);
         }
+    }
+
+    private void wakeUpScreen(Context context) {
+        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) {
+            PowerManager.WakeLock wakeLock = pm.newWakeLock(PowerManager.FULL_WAKE_LOCK |
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP |
+                    PowerManager.ON_AFTER_RELEASE, "ScheduleManager:WakeupScreen");
+            wakeLock.acquire(5000); 
+        }
+    }
+
+    private void handleDelete(Context context, Schedule schedule) {
+        if (schedule == null) return;
+        DatabaseHelper dbHelper = DatabaseHelper.getInstance(context);
+        dbHelper.deleteSchedule(schedule.getId());
+        ReminderScheduler.cancelReminder(context, schedule.getId());
+        
+        NotificationManagerCompat.from(context).cancel(schedule.getId());
+        
+        Intent updateWidgetIntent = new Intent("com.example.schedulemanager.widgets.ACTION_REFRESH");
+        context.sendBroadcast(updateWidgetIntent);
     }
 
     private void handleMarkCompleted(Context context, Schedule schedule) {
@@ -144,20 +262,24 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     private void handleRecurrence(Context context, Schedule schedule) {
         DatabaseHelper dbHelper = DatabaseHelper.getInstance(context);
-        Calendar nextDate = DateTimeUtils.getCalendar(schedule.getDate(), "00:00", context);
+        Calendar nextDate = DateTimeUtils.getCalendar(schedule.getDate(), schedule.getStartTime(), context);
         
-        switch (schedule.getRecurrence()) {
-            case DAILY:
-                nextDate.add(Calendar.DAY_OF_YEAR, 1);
-                break;
-            case WEEKLY:
-                nextDate.add(Calendar.WEEK_OF_YEAR, 1);
-                break;
-            case MONTHLY:
-                nextDate.add(Calendar.MONTH, 1);
-                break;
-            default:
-                return;
+        if (schedule.getRecurrence() == Recurrence.CUSTOM) {
+            calculateNextCustomDate(nextDate, schedule);
+        } else {
+            switch (schedule.getRecurrence()) {
+                case DAILY:
+                    nextDate.add(Calendar.DAY_OF_YEAR, 1);
+                    break;
+                case WEEKLY:
+                    nextDate.add(Calendar.WEEK_OF_YEAR, 1);
+                    break;
+                case MONTHLY:
+                    nextDate.add(Calendar.MONTH, 1);
+                    break;
+                default:
+                    return;
+            }
         }
 
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
@@ -173,6 +295,8 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .category(schedule.getCategory())
                 .customCategory(schedule.getCustomCategory())
                 .recurrence(schedule.getRecurrence())
+                .recurrenceInterval(schedule.getRecurrenceInterval())
+                .recurrenceDays(schedule.getRecurrenceDays())
                 .reminderMinutes(schedule.getReminderMinutes())
                 .isCompleted(false)
                 .createdAt(DateTimeUtils.getCurrentDateTime(context))
@@ -185,42 +309,50 @@ public class ReminderReceiver extends BroadcastReceiver {
         Log.d(TAG, "Recurring schedule created for date: " + nextDateStr);
     }
 
-    private boolean isDndActive(PreferenceManager prefManager) {
-        if (!prefManager.isDndEnabled()) {
-            return false;
+    private void calculateNextCustomDate(Calendar current, Schedule schedule) {
+        String daysStr = schedule.getRecurrenceDays();
+        if (daysStr == null || daysStr.isEmpty()) {
+            current.add(Calendar.WEEK_OF_YEAR, schedule.getRecurrenceInterval());
+            return;
         }
 
-        String startTimeStr = prefManager.getDndStartTime();
-        String endTimeStr = prefManager.getDndEndTime();
+        String[] daysArray = daysStr.split(",");
+        java.util.Set<Integer> targetDays = new java.util.HashSet<>();
+        
+        for (String day : daysArray) {
+            targetDays.add(Integer.parseInt(day));
+        }
 
-        SimpleDateFormat sdf = new SimpleDateFormat("HH:mm", Locale.getDefault());
-        try {
-            Date startTime = sdf.parse(startTimeStr);
-            Date endTime = sdf.parse(endTimeStr);
-
-            if (startTime == null || endTime == null) return false;
-
-            Calendar now = Calendar.getInstance();
-            Calendar start = Calendar.getInstance();
-            start.setTime(startTime);
-            start.set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH));
-
-            Calendar end = Calendar.getInstance();
-            end.setTime(endTime);
-            end.set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH));
-
-            long nowMs = now.getTimeInMillis();
-            long startMs = start.getTimeInMillis();
-            long endMs = end.getTimeInMillis();
-
-            if (startMs <= endMs) {
-                return nowMs >= startMs && nowMs <= endMs;
-            } else {
-                return nowMs >= startMs || nowMs <= endMs;
+        int startDayOfWeek = current.get(Calendar.DAY_OF_WEEK);
+        
+        for (int i = 1; i <= 7; i++) {
+            current.add(Calendar.DAY_OF_YEAR, 1);
+            int dayOfWeek = current.get(Calendar.DAY_OF_WEEK);
+            
+            if (targetDays.contains(dayOfWeek)) {
+                if (dayOfWeek < startDayOfWeek || (dayOfWeek == startDayOfWeek && i == 7)) {
+                    if (schedule.getRecurrenceInterval() > 1) {
+                        current.add(Calendar.WEEK_OF_YEAR, schedule.getRecurrenceInterval() - 1);
+                    }
+                }
+                
+                return;
             }
-        } catch (ParseException e) {
-            Log.e(TAG, "Error parsing DND times", e);
-            return false;
         }
+    }
+
+    private int calculateInSampleSize(android.graphics.BitmapFactory.Options options, int reqWidth, int reqHeight) {
+        final int height = options.outHeight;
+        final int width = options.outWidth;
+        int inSampleSize = 1;
+
+        if (height > reqHeight || width > reqWidth) {
+            final int halfHeight = height / 2;
+            final int halfWidth = width / 2;
+            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
+                inSampleSize *= 2;
+            }
+        }
+        return inSampleSize;
     }
 }
