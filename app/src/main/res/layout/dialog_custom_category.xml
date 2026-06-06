@@ -42,17 +42,4 @@
         </RadioGroup>
     </HorizontalScrollView>
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="@string/select_icon"
-        android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle2" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvIcons"
-        android:layout_width="match_parent"
-        android:layout_height="120dp"
-        android:layout_marginTop="8dp" />
-
 </LinearLayout>

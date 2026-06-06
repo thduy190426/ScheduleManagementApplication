@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    
     <shortcut
         android:shortcutId="add_schedule"
         android:enabled="true"
@@ -7,9 +8,49 @@
         android:shortcutShortLabel="@string/shortcut_add_schedule_short"
         android:shortcutLongLabel="@string/shortcut_add_schedule_long">
         <intent
-            android:action="android.intent.action.VIEW"
-            android:targetPackage="com.example.schedulemanager"
-            android:targetClass="com.example.schedulemanager.activities.SplashActivity" />
+            android:action="com.clnl.schedulemanager.ADD_SCHEDULE"
+            android:targetPackage="com.clnl.schedulemanager"
+            android:targetClass="com.clnl.schedulemanager.activities.MainActivity" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
+
+    <shortcut
+        android:shortcutId="view_today"
+        android:enabled="true"
+        android:icon="@drawable/ic_today"
+        android:shortcutShortLabel="@string/shortcut_today_short"
+        android:shortcutLongLabel="@string/shortcut_today_long">
+        <intent
+            android:action="com.clnl.schedulemanager.VIEW_TODAY"
+            android:targetPackage="com.clnl.schedulemanager"
+            android:targetClass="com.clnl.schedulemanager.activities.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_calendar"
+        android:enabled="true"
+        android:icon="@drawable/ic_calendar_view"
+        android:shortcutShortLabel="@string/shortcut_calendar_short"
+        android:shortcutLongLabel="@string/shortcut_calendar_long">
+        <intent
+            android:action="com.clnl.schedulemanager.OPEN_CALENDAR"
+            android:targetPackage="com.clnl.schedulemanager"
+            android:targetClass="com.clnl.schedulemanager.activities.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="search_schedules"
+        android:enabled="true"
+        android:icon="@drawable/ic_search_shortcut"
+        android:shortcutShortLabel="@string/shortcut_search_short"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="com.clnl.schedulemanager.SEARCH_SCHEDULES"
+            android:targetPackage="com.clnl.schedulemanager"
+            android:targetClass="com.clnl.schedulemanager.activities.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
 </shortcuts>

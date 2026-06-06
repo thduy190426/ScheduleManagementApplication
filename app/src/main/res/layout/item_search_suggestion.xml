@@ -10,6 +10,7 @@
     android:background="?attr/selectableItemBackground">
 
     <ImageView
+        android:id="@+id/ivHistoryIcon"
         android:layout_width="20dp"
         android:layout_height="20dp"
         android:src="@drawable/ic_history"
@@ -27,10 +28,13 @@
         android:maxLines="1" />
 
     <ImageView
-        android:layout_width="16dp"
-        android:layout_height="16dp"
-        android:src="@drawable/ic_search_arrow"
+        android:id="@+id/ivDeleteHistory"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:padding="8dp"
+        android:src="@drawable/ic_delete"
         app:tint="@color/light_gray"
-        android:rotation="-45" />
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/action_delete" />
 
 </LinearLayout>

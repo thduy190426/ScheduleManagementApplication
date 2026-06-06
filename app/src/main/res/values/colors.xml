@@ -37,4 +37,12 @@
     <color name="completed_overlay">#20000000</color>
 
     <color name="calendar_selection">#FFC1CC</color>
+    
+    <color name="timeline_line">#BDBDBD</color>
+    <color name="timeline_circle">#6750A4</color>
+    <color name="success">#4CAF50</color>
+    <color name="surface">#FEF7FF</color>
+    <color name="error">#B3261E</color>
+    <color name="onSurface">#1D1B20</color>
+    <color name="onSurfaceVariant">#49454F</color>
 </resources>

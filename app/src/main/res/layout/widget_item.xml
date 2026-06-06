@@ -58,17 +58,6 @@
     </LinearLayout>
 
     <ImageView
-        android:id="@+id/item_pomodoro_icon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_gravity="center_vertical"
-        android:layout_marginEnd="8dp"
-        android:src="@android:drawable/ic_lock_idle_alarm"
-        android:padding="2dp"
-        android:contentDescription="@string/start_focus"
-        android:tint="@color/primary" />
-
-    <ImageView
         android:id="@+id/item_status_icon"
         android:layout_width="24dp"
         android:layout_height="24dp"

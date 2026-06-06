@@ -11,8 +11,8 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
         app:navigationIcon="?attr/homeAsUpIndicator"
-        app:navigationIconTint="@android:color/white"
-        app:titleTextColor="@android:color/white" />
+        app:navigationIconTint="?attr/colorOnPrimary"
+        app:titleTextColor="?attr/colorOnPrimary" />
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardTrashInfo"
@@ -26,14 +26,11 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:drawablePadding="8dp"
-            android:gravity="center_vertical"
+            android:gravity="center"
             android:padding="12dp"
             android:text="@string/trash_auto_delete_msg"
             android:textColor="?attr/colorOnTertiaryContainer"
-            android:textSize="13sp"
-            app:drawableStartCompat="@android:drawable/ic_dialog_info"
-            app:drawableTint="?attr/colorOnTertiaryContainer" />
+            android:textSize="13sp" />
     </com.google.android.material.card.MaterialCardView>
 
     <com.google.android.material.button.MaterialButton
@@ -46,8 +43,6 @@
         android:layout_marginBottom="8dp"
         android:text="@string/clear_all_trash"
         android:textColor="@color/red_700"
-        app:icon="@drawable/ic_delete"
-        app:iconTint="@color/red_700"
         android:visibility="gone" />
 
     <FrameLayout
@@ -61,12 +56,30 @@
             android:clipToPadding="false"
             android:padding="8dp" />
 
-        <TextView
-            android:id="@+id/tvEmptyTrash"
+        <LinearLayout
+            android:id="@+id/layoutEmptyTrash"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="@string/trash_empty"
-            android:visibility="gone" />
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.airbnb.lottie.LottieAnimationView
+                android:layout_width="200dp"
+                android:layout_height="200dp"
+                app:lottie_autoPlay="true"
+                app:lottie_loop="true"
+                app:lottie_rawRes="@raw/trash_anim" />
+
+            <TextView
+                android:id="@+id/tvEmptyTrash"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/trash_empty"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="16sp" />
+        </LinearLayout>
     </FrameLayout>
 </LinearLayout>

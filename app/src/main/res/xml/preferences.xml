@@ -23,8 +23,8 @@
 
         <ListPreference
             app:defaultValue="0"
-            app:entries="@array/reminder_entries"
-            app:entryValues="@array/reminder_values"
+            app:entries="@array/reminder_entries_settings"
+            app:entryValues="@array/reminder_values_settings"
             app:key="default_reminder"
             app:title="@string/settings_default_reminder"
             app:useSimpleSummaryProvider="true" />
@@ -59,35 +59,17 @@
             app:summary="@string/settings_manage_categories_summary" />
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="@string/security_category">
-        <SwitchPreferenceCompat
-            app:defaultValue="false"
-            app:key="pin_lock_enabled"
-            app:title="@string/enable_pin_title"
-            app:summary="@string/enable_pin_summary" />
-
-        <ListPreference
-            app:defaultValue="4"
-            app:dependency="pin_lock_enabled"
-            app:entries="@array/pin_length_entries"
-            app:entryValues="@array/pin_length_values"
-            app:key="pin_length"
-            app:title="@string/pin_length_title"
-            app:useSimpleSummaryProvider="true" />
-
-        <Preference
-            app:dependency="pin_lock_enabled"
-            app:key="change_pin"
-            app:title="@string/change_pin_title" />
-    </PreferenceCategory>
-
     <PreferenceCategory app:title="@string/settings_about">
         <Preference
             app:summary="2.0"
             app:title="@string/settings_version" />
         <Preference
-            app:summary="Tran Hoang Duy"
+            app:summary="3CLNL"
             app:title="@string/settings_developer_label" />
+        <Preference
+            app:key="license"
+            app:title="@string/settings_license"
+            app:summary="@string/settings_license_summary" />
     </PreferenceCategory>
 
 </PreferenceScreen>

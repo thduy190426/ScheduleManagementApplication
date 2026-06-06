@@ -19,7 +19,7 @@
 
         <EditText
             android:id="@+id/etInterval"
-            android:layout_width="60dp"
+            android:layout_width="@dimen/input_field_width_small"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="8dp"
             android:gravity="center"

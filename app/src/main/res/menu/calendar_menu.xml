@@ -2,9 +2,15 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_toggle_view"
+        android:icon="@drawable/ic_history"
+        android:title="@string/switch_to_timeline"
+        app:showAsAction="ifRoom"
+        app:iconTint="@color/white" />
+    <item
         android:id="@+id/action_jump_to_date"
         android:icon="@android:drawable/ic_menu_today"
-        android:title="Jump to Date"
+        android:title="@string/jump_to_date"
         app:showAsAction="ifRoom"
         app:iconTint="@color/white" />
 </menu>

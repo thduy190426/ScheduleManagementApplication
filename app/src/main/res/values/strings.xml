@@ -6,14 +6,40 @@
     <string name="name_required">Name is required!</string>
 
     <string name="tab_today">Today</string>
+    <string name="tab_daily">Daily</string>
     <string name="tab_weekly">Weekly</string>
+    <string name="tab_monthly">Monthly</string>
     <string name="tab_all">All</string>
 
     <string name="nav_header_greeting">Hello, %s</string>
-    <string name="greeting_morning">Good morning, %s! Have a productive day.</string>
-    <string name="greeting_afternoon">Good afternoon, %s! Keep up the great work.</string>
-    <string name="greeting_evening">Good evening, %s! Time to relax and unwind.</string>
-    <string name="greeting_night">Good late night, %s! Don\'t forget to rest.</string>
+    <string-array name="greetings_morning">
+        <item>Good morning, %s! Have a productive day.</item>
+        <item>Good morning, %s! Ready to conquer the day?</item>
+        <item>Rise and shine, %s! Your schedule awaits.</item>
+        <item>Good morning, %s! Let\'s make today count.</item>
+    </string-array>
+    <string-array name="greetings_afternoon">
+        <item>Good afternoon, %s! Keep up the great work.</item>
+        <item>Good afternoon, %s! Keeping up the momentum?</item>
+        <item>Hope your day is going well, %s!</item>
+        <item>Good afternoon, %s! Stay focused and productive.</item>
+    </string-array>
+    <string-array name="greetings_evening">
+        <item>Good evening, %s! Time to relax and unwind.</item>
+        <item>Good evening, %s! Hope you had a great day.</item>
+        <item>Relax and unwind, %s. You\'ve earned it.</item>
+        <item>Good evening, %s! Reviewing today\'s wins?</item>
+    </string-array>
+    <string-array name="greetings_night">
+        <item>Good late night, %s! Don\'t forget to rest.</item>
+        <item>Burning the midnight oil, %s? Don\'t forget to rest.</item>
+        <item>Good night, %s! Time to recharge for tomorrow.</item>
+        <item>Late night, %s? Make sure to get some sleep.</item>
+    </string-array>
+    <string name="greeting_morning" tools:ignore="UnusedResources">Good morning, %s! Have a productive day.</string>
+    <string name="greeting_afternoon" tools:ignore="UnusedResources">Good afternoon, %s! Keep up the great work.</string>
+    <string name="greeting_evening" tools:ignore="UnusedResources">Good evening, %s! Time to relax and unwind.</string>
+    <string name="greeting_night" tools:ignore="UnusedResources">Good late night, %s! Don\'t forget to rest.</string>
     <string name="nav_home">Home</string>
     <string name="nav_calendar">Calendar</string>
     <string name="nav_settings">Settings</string>
@@ -52,6 +78,7 @@
     <string name="category">Category</string>
     <string name="reminder_label">Reminder</string>
     <string name="save">Save</string>
+    <string name="add">Add</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
     <string name="share">Share</string>
@@ -72,8 +99,10 @@
     <string name="error_invalid_time">End time must be after start time</string>
     <string name="warning">Warning</string>
     <string name="past_date_warning">This date is in the past. Do you want to proceed?</string>
+    <string name="past_time_warning">This time is in the past. Do you want to proceed?</string>
     <string name="proceed">Proceed</string>
     <string name="warning_past_date">Warning: This date is in the past</string>
+    <string name="warning_past_time">Warning: This time is in the past</string>
     <string name="conflict_warning_title">Schedule Conflict</string>
     <string name="conflict_warning_msg">The following schedules overlap with the selected time:</string>
 
@@ -83,6 +112,15 @@
     <string name="reminder_15min">15 Minutes</string>
     <string name="reminder_30min">30 Minutes</string>
     <string name="reminder_60min">1 Hour</string>
+    <string name="reminder_custom">Custom...</string>
+    <string name="custom_reminder_title">Custom Reminder</string>
+    <string name="custom_reminder_hint">Minutes before</string>
+    <string name="minutes">minutes</string>
+    <string name="hours">hours</string>
+    <string name="days">days</string>
+    <string name="unit">Unit</string>
+    <string name="reminder_time_value">Time value</string>
+    <string name="before">before</string>
 
     <string name="no_schedules">No schedules found</string>
     <string name="no_schedules_date">No schedules for this date</string>
@@ -128,26 +166,11 @@
     <string name="trash_auto_delete_msg">Items in Trash will be deleted after 7 days</string>
     <string name="restore_success">Schedule restored</string>
     <string name="delete_forever_confirm">Delete this schedule permanently?</string>
-    <string name="security_category">Security</string>
-    <string name="enable_pin_title">Enable PIN Lock</string>
-    <string name="enable_pin_summary">Require a PIN to open the app</string>
-    <string name="change_pin_title">Change PIN</string>
-    <string name="pin_length_title">PIN Length</string>
-    <string name="pin_length_4">4 Digits</string>
-    <string name="pin_length_6">6 Digits</string>
-    <string name="enter_pin">Enter PIN</string>
-    <string name="confirm_pin">Confirm PIN</string>
-    <string name="pin_mismatch">PINs do not match!</string>
-    <string name="pin_saved">PIN saved successfully!</string>
-    <string name="wrong_pin">Wrong PIN. Please try again!</string>
-    <string name="setup_pin_title">Setup PIN</string>
-    <string name="unlock_title">Enter Your PIN:</string>
-    <string name="enter_old_pin">Enter Old PIN</string>
-    <string name="enter_new_pin">Enter New PIN</string>
-    <string name="confirm_new_pin">Confirm New PIN</string>
     <string name="error_saving_schedule">Error saving schedule!</string>
     <string name="error_duplicate_schedule">A schedule with this title and description already exists.</string>
     <string name="schedule_save_success">Schedule saved successfully!</string>
+    <string name="schedule_add_success">Schedule added successfully!</string>
+    <string name="schedule_update_success">Schedule updated successfully!</string>
     <string name="error_loading_schedules">Error loading schedules!</string>
     <string name="add_custom_category">Add Custom Category</string>
     <string name="category_name">Category Name</string>
@@ -213,6 +236,8 @@
     <string name="notification_reminder_msg">Starts in %1$d minutes</string>
     <string name="notification_pre_reminder_label">Reminder %1$d minutes before</string>
     <string name="reminder_minutes_before">%1$d minutes before</string>
+    <string name="reminder_hours_before">%1$d hours before</string>
+    <string name="reminder_days_before">%1$d days before</string>
     <string name="notification_action_snooze">Snooze (15m)</string>
     <string name="notification_action_done">Complete</string>
     <string name="exact_alarm_permission_needed">Exact alarms need permission for accurate reminders</string>
@@ -221,10 +246,11 @@
     <string name="reset">Reset</string>
     <string name="all">All</string>
     <string name="about_app">About App</string>
-    <string name="app_version">Version 1.0.0</string>
-    <string name="developer">Developed by [Your Name]</string>
+    <string name="app_version">Version 2.0</string>
+    <string name="developer">Developed by 3CLNL</string>
     
     <string name="overdue">Overdue</string>
+    <string name="completed">Completed</string>
     <string name="detail_title">Schedule Details</string>
     <string name="no_search_results">No schedules match your search</string>
     <string name="edit_category">Edit Category</string>
@@ -254,6 +280,7 @@
         <item>@string/reminder_15min</item>
         <item>@string/reminder_30min</item>
         <item>@string/reminder_60min</item>
+        <item>@string/reminder_custom</item>
     </string-array>
 
     <string-array name="reminder_values">
@@ -263,16 +290,25 @@
         <item>15</item>
         <item>30</item>
         <item>60</item>
+        <item>-1</item>
     </string-array>
 
-    <string-array name="pin_length_entries">
-        <item>@string/pin_length_4</item>
-        <item>@string/pin_length_6</item>
+    <string-array name="reminder_entries_settings">
+        <item>@string/reminder_none</item>
+        <item>@string/reminder_5min</item>
+        <item>@string/reminder_10min</item>
+        <item>@string/reminder_15min</item>
+        <item>@string/reminder_30min</item>
+        <item>@string/reminder_60min</item>
     </string-array>
 
-    <string-array name="pin_length_values">
-        <item>4</item>
-        <item>6</item>
+    <string-array name="reminder_values_settings">
+        <item>0</item>
+        <item>5</item>
+        <item>10</item>
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
     </string-array>
 
     <string name="settings_user_profile">User Profile</string>
@@ -293,6 +329,13 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_developer_label">Developer</string>
+    <string name="settings_license">License</string>
+    <string name="settings_license_summary">View app license information</string>
+    <string name="license_title">License</string>
+    <string name="license_mit">MIT License</string>
+    <string name="license_copyright">Copyright (c) 2026 - 3CLNL</string>
+    <string name="license_full_text">Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</string>
+    <string name="copyright_footer">© 2026 - 3CLNL</string>
 
     <string-array name="theme_entries">
         <item>System Default</item>
@@ -307,6 +350,15 @@
     </string-array>
     <string name="shortcut_add_schedule_short">Add Schedule</string>
     <string name="shortcut_add_schedule_long">Add a new schedule</string>
+    <string name="shortcut_today_short">Today</string>
+    <string name="shortcut_today_long">View today\'s schedules</string>
+    <string name="shortcut_calendar_short">Calendar</string>
+    <string name="shortcut_calendar_long">Open calendar view</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search schedules</string>
+    <string name="shortcut_statistics_short">Statistics</string>
+    <string name="shortcut_statistics_long">View statistics</string>
+    <string name="shortcut_disabled">This shortcut is currently disabled</string>
     <string name="select_color">Select Color</string>
     <string name="select_icon">Select Icon</string>
     <string name="upcoming_features">Upcoming features: Category Breakdown, Weekly Trends</string>
@@ -324,7 +376,38 @@
     <string name="quick_add_hint">e.g., Meeting at 2pm tomorrow</string>
     <string name="quick_add_positive">Add</string>
     <string name="quick_add_negative">Cancel</string>
+    <string name="view_mode_calendar">Calendar View</string>
+    <string name="view_mode_timeline">Timeline View</string>
+    <string name="switch_to_timeline">Switch to Timeline</string>
+    <string name="switch_to_calendar">Switch to Calendar</string>
+    <string name="drag_to_change_date">Long press and drag to change date</string>
+    <string name="date_changed">Schedule moved to %s</string>
+    <string name="no_schedules_timeline">No schedules for this day</string>
     <string name="quick_add_default_title">New Event</string>
     <string name="jump_to_date">Jump to Date</string>
     <string name="select_month_year">Select Month &amp; Year</string>
+    <string name="workmanager_midnight_update">Daily midnight update</string>
+    <string name="workmanager_data_cleanup">Weekly data cleanup</string>
+    <string name="workmanager_reschedule">Reschedule reminders</string>
+
+    <string name="time_allocation_analysis">Time Allocation Analysis</string>
+    <string name="analyzing_time_usage">Analyzing your time usage by category</string>
+    <string name="no_time_data">No time data available</string>
+    <string name="total_time_tracked">Total time tracked: %dh %dm</string>
+
+    <string name="dismiss">Dismiss</string>
+    <string name="action_delete">Delete</string>
+    <string name="clear_history">Clear Search History</string>
+    <string name="voice_search_prompt">Speak to search schedules</string>
+    <string name="search_history_empty">No search history</string>
+    <string name="schedule_title_placeholder">Schedule Title</string>
+    <string name="schedule_description_placeholder">Schedule Description</string>
+    <string name="all_subtasks_completed_msg">All sub-tasks are completed. Do you want to mark this schedule as completed too?</string>
+    <string name="incomplete_subtasks_warning">There are still incomplete sub-tasks. Are you sure you want to mark this schedule as completed?</string>
+    <string name="change_category">Change Category</string>
+    <string name="items_selected">%d items selected</string>
+    <string name="sync_calendar_label">Sync with System Calendar</string>
+    <string name="sync_calendar_desc">Add this schedule to your device\'s calendar app</string>
+    <string name="special_day_label">Special Day</string>
+    <string name="special_day_desc">Mark this as a special day (holiday, anniversary, etc.)</string>
 </resources>

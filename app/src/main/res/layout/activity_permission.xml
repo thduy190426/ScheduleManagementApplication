@@ -7,6 +7,15 @@
     android:padding="24dp"
     android:background="?attr/colorSurface">
 
+    <com.airbnb.lottie.LottieAnimationView
+        android:id="@+id/lottiePermission"
+        android:layout_width="match_parent"
+        android:layout_height="180dp"
+        android:layout_marginBottom="16dp"
+        app:lottie_autoPlay="true"
+        app:lottie_loop="true"
+        app:lottie_rawRes="@raw/permission_anim" />
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -50,19 +59,11 @@
                     android:padding="16dp"
                     android:gravity="center_vertical">
 
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:src="@drawable/ic_category"
-                        android:contentDescription="@string/permission_notifications_title"
-                        app:tint="?attr/colorPrimary" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
-                        android:layout_marginStart="16dp"
                         android:layout_marginEnd="16dp">
 
                         <TextView
@@ -105,19 +106,11 @@
                     android:padding="16dp"
                     android:gravity="center_vertical">
 
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:src="@drawable/ic_edit"
-                        android:contentDescription="@string/permission_calendar_title"
-                        app:tint="?attr/colorPrimary" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
-                        android:layout_marginStart="16dp"
                         android:layout_marginEnd="16dp">
 
                         <TextView
@@ -160,19 +153,11 @@
                     android:padding="16dp"
                     android:gravity="center_vertical">
 
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:src="@drawable/ic_history"
-                        android:contentDescription="@string/permission_alarm_title"
-                        app:tint="?attr/colorPrimary" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
-                        android:layout_marginStart="16dp"
                         android:layout_marginEnd="16dp">
 
                         <TextView
@@ -208,6 +193,7 @@
         android:layout_height="56dp"
         android:layout_marginTop="16dp"
         android:text="@string/finish_setup"
+        android:textColor="@color/white"
         app:cornerRadius="12dp" />
 
 </LinearLayout>

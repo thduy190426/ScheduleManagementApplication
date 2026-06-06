@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Quản Lý Lịch Trình</string>
     <string name="welcome_message">Chào mừng đến với ứng dụng Quản Lý Lịch Trình</string>
     <string name="get_started">Bắt Đầu</string>
@@ -6,14 +6,40 @@
     <string name="name_required">Vui lòng nhập tên</string>
 
     <string name="tab_today">Hôm nay</string>
+    <string name="tab_daily">Hàng ngày</string>
     <string name="tab_weekly">Hàng tuần</string>
+    <string name="tab_monthly">Hàng tháng</string>
     <string name="tab_all">Tất cả</string>
 
     <string name="nav_header_greeting">Xin chào, %s!</string>
-    <string name="greeting_morning">Chào buổi sáng, %s! Chúc bạn một ngày năng suất.</string>
-    <string name="greeting_afternoon">Chào buổi chiều, %s! Làm việc thật hiệu quả nhé.</string>
-    <string name="greeting_evening">Chào buổi tối, %s! Hãy thư giãn sau ngày dài nhé.</string>
-    <string name="greeting_night">Chào đêm muộn, %s! Đừng quên nghỉ ngơi nhé.</string>
+    <string-array name="greetings_morning">
+        <item>Chào buổi sáng, %s! Chúc bạn một ngày năng suất.</item>
+        <item>Chào buổi sáng, %s! Sẵn sàng chinh phục ngày mới chưa?</item>
+        <item>Dậy thôi %s ơi! Lịch trình hôm nay đang chờ bạn.</item>
+        <item>Chào buổi sáng, %s! Chúc bạn một ngày thật ý nghĩa.</item>
+    </string-array>
+    <string-array name="greetings_afternoon">
+        <item>Chào buổi chiều, %s! Làm việc thật hiệu quả nhé.</item>
+        <item>Chào buổi chiều, %s! Vẫn đang giữ vững phong độ chứ?</item>
+        <item>Hy vọng ngày mới của %s vẫn đang diễn ra tốt đẹp!</item>
+        <item>Chào buổi chiều, %s! Tập trung và hoàn thành mục tiêu nhé.</item>
+    </string-array>
+    <string-array name="greetings_evening">
+        <item>Chào buổi tối, %s! Hãy thư giãn sau ngày dài nhé.</item>
+        <item>Chào buổi tối, %s! Đã đến lúc nghỉ ngơi một chút rồi.</item>
+        <item>Chào buổi tối, %s! Hy vọng bạn đã có một ngày tuyệt vời.</item>
+        <item>Thư giãn đi nào %s. Bạn đã vất vả cả ngày rồi.</item>
+    </string-array>
+    <string-array name="greetings_night">
+        <item>Chào đêm muộn, %s! Đừng quên nghỉ ngơi nhé.</item>
+        <item>Vẫn còn thức sao %s? Đừng quên đi ngủ sớm nhé.</item>
+        <item>Chúc %s ngủ ngon! Hãy nạp năng lượng cho ngày mai.</item>
+        <item>Đêm đã khuya rồi, %s ơi! Nghỉ tay đi ngủ thôi.</item>
+    </string-array>
+    <string name="greeting_morning" tools:ignore="UnusedResources">Chào buổi sáng, %s! Chúc bạn một ngày năng suất.</string>
+    <string name="greeting_afternoon" tools:ignore="UnusedResources">Chào buổi chiều, %s! Làm việc thật hiệu quả nhé.</string>
+    <string name="greeting_evening" tools:ignore="UnusedResources">Chào buổi tối, %s! Hãy thư giãn sau ngày dài nhé.</string>
+    <string name="greeting_night" tools:ignore="UnusedResources">Chào đêm muộn, %s! Đừng quên nghỉ ngơi nhé.</string>
     <string name="nav_home">Trang chủ</string>
     <string name="nav_calendar">Lịch</string>
     <string name="nav_statistics">Thống kê</string>
@@ -52,6 +78,7 @@
     <string name="priority_label">Mức Độ Ưu Tiên</string>
     <string name="reminder_label">Nhắc Nhở</string>
     <string name="save">Lưu</string>
+    <string name="add">Thêm</string>
     <string name="cancel">Hủy</string>
     <string name="delete">Xóa</string>
     <string name="share">Chia sẻ</string>
@@ -72,8 +99,10 @@
     <string name="error_invalid_time">Giờ kết thúc phải sau giờ bắt đầu</string>
     <string name="warning">Cảnh báo</string>
     <string name="past_date_warning">Ngày này đã trôi qua. Bạn có muốn tiếp tục không?</string>
+    <string name="past_time_warning">Thời gian này đã trôi qua. Bạn có muốn tiếp tục không?</string>
     <string name="proceed">Tiếp tục</string>
     <string name="warning_past_date">Cảnh báo: Ngày này đã trong quá khứ</string>
+    <string name="warning_past_time">Cảnh báo: Thời gian này đã trong quá khứ</string>
     <string name="conflict_warning_title">Trùng lịch trình</string>
     <string name="conflict_warning_msg">Các lịch trình sau đây bị trùng thời gian đã chọn:</string>
 
@@ -83,6 +112,15 @@
     <string name="reminder_15min">15 Phút</string>
     <string name="reminder_30min">30 Phút</string>
     <string name="reminder_60min">1 Giờ</string>
+    <string name="reminder_custom">Tùy chỉnh...</string>
+    <string name="custom_reminder_title">Nhắc nhở tùy chỉnh</string>
+    <string name="custom_reminder_hint">Số phút trước</string>
+    <string name="minutes">phút</string>
+    <string name="hours">giờ</string>
+    <string name="days">ngày</string>
+    <string name="unit">Đơn vị</string>
+    <string name="reminder_time_value">Giá trị thời gian</string>
+    <string name="before">trước</string>
 
     <string name="no_schedules">Không tìm thấy lịch trình</string>
     <string name="no_schedules_date">Không có lịch trình cho ngày này</string>
@@ -96,26 +134,11 @@
     <string name="schedule_deleted">Đã xóa lịch trình</string>
     <string name="undo">Hoàn tác</string>
     <string name="schedule_save_success">Đã lưu lịch trình thành công</string>
+    <string name="schedule_add_success">Đã thêm lịch trình thành công</string>
+    <string name="schedule_update_success">Đã cập nhật lịch trình thành công</string>
     <string name="backup_never">Chưa bao giờ</string>
     <string name="error_saving_schedule">Lỗi khi lưu lịch trình</string>
     <string name="error_duplicate_schedule">Lịch trình với tiêu đề và mô tả này đã tồn tại.</string>
-    <string name="security_category">Bảo mật</string>
-    <string name="enable_pin_title">Bật khoá bằng mã PIN</string>
-    <string name="enable_pin_summary">Yêu cầu mã PIN để mở ứng dụng</string>
-    <string name="change_pin_title">Thay đổi mã PIN</string>
-    <string name="pin_length_title">Độ dài mã PIN</string>
-    <string name="pin_length_4">4 số</string>
-    <string name="pin_length_6">6 số</string>
-    <string name="enter_pin">Nhập mã PIN</string>
-    <string name="confirm_pin">Xác nhận mã PIN</string>
-    <string name="pin_mismatch">Mã PIN không khớp</string>
-    <string name="pin_saved">Đã lưu mã PIN thành công</string>
-    <string name="wrong_pin">Sai mã PIN. Vui lòng thử lại.</string>
-    <string name="setup_pin_title">Thiết lập mã PIN</string>
-    <string name="unlock_title">Mở khoá ứng dụng</string>
-    <string name="enter_old_pin">Nhập mã PIN cũ</string>
-    <string name="enter_new_pin">Nhập mã PIN mới</string>
-    <string name="confirm_new_pin">Xác nhận mã PIN mới</string>
     <string name="error_loading_schedules">Lỗi khi tải lịch trình</string>
     <string name="subtasks_label">Công việc con</string>
     <string name="add_subtask">Thêm công việc con</string>
@@ -199,10 +222,11 @@
     <string name="finish_setup">Hoàn tất thiết lập</string>
 
     <string name="about_app">Giới thiệu ứng dụng</string>
-    <string name="app_version">Phiên bản 1.0.0</string>
-    <string name="developer">Phát triển bởi [Tên của bạn]</string>
+    <string name="app_version">Phiên bản 2.0</string>
+    <string name="developer">Phát triển bởi: 3CLNL</string>
 
     <string name="overdue">Quá hạn</string>
+    <string name="completed">Hoàn thành</string>
     <string name="detail_title">Chi tiết lịch trình</string>
     <string name="no_search_results">Không có lịch trình nào khớp với tìm kiếm của bạn</string>
     <string name="edit_category">Sửa danh mục</string>
@@ -234,6 +258,7 @@
         <item>@string/reminder_15min</item>
         <item>@string/reminder_30min</item>
         <item>@string/reminder_60min</item>
+        <item>@string/reminder_custom</item>
     </string-array>
 
     <string-array name="reminder_values">
@@ -243,16 +268,25 @@
         <item>15</item>
         <item>30</item>
         <item>60</item>
+        <item>-1</item>
     </string-array>
 
-    <string-array name="pin_length_entries">
-        <item>@string/pin_length_4</item>
-        <item>@string/pin_length_6</item>
+    <string-array name="reminder_entries_settings">
+        <item>@string/reminder_none</item>
+        <item>@string/reminder_5min</item>
+        <item>@string/reminder_10min</item>
+        <item>@string/reminder_15min</item>
+        <item>@string/reminder_30min</item>
+        <item>@string/reminder_60min</item>
     </string-array>
 
-    <string-array name="pin_length_values">
-        <item>4</item>
-        <item>6</item>
+    <string-array name="reminder_values_settings">
+        <item>0</item>
+        <item>5</item>
+        <item>10</item>
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
     </string-array>
 
     <string name="settings_user_profile">Hồ sơ người dùng</string>
@@ -273,6 +307,13 @@
     <string name="settings_about">Giới thiệu</string>
     <string name="settings_version">Phiên bản</string>
     <string name="settings_developer_label">Người phát triển</string>
+    <string name="settings_license">Giấy phép</string>
+    <string name="settings_license_summary">Xem thông tin giấy phép ứng dụng</string>
+    <string name="license_title">Giấy phép</string>
+    <string name="license_mit">Giấy phép MIT</string>
+    <string name="license_copyright">Bản quyền © 2026 - 3CLNL</string>
+    <string name="license_full_text">Theo đây, bất kỳ ai nhận được bản sao của phần mềm này và các tệp tài liệu liên quan (gọi chung là \"Phần mềm\") đều được cấp phép miễn phí để sử dụng Phần mềm mà không bị hạn chế, bao gồm nhưng không giới hạn quyền sử dụng, sao chép, sửa đổi, hợp nhất, xuất bản, phân phối, cấp phép lại và/hoặc bán các bản sao của Phần mềm, và cho phép những người nhận Phần mềm làm như vậy, với các điều kiện sau:\n\nThông báo bản quyền và thông báo cấp phép này phải được bao gồm trong tất cả các bản sao hoặc phần quan trọng của Phần mềm.\n\nPHẦN MỀM ĐƯỢC CUNG CẤP \"NGUYÊN TRẠNG\", KHÔNG CÓ BẤT KỲ BẢO ĐẢM NÀO, RÕ RÀNG HAY NGỤ Ý, BAO GỒM NHƯNG KHÔNG GIỚI HẠN CÁC BẢO ĐẢM VỀ KHẢ NĂNG THƯƠNG MẠI, PHÙ HỢP CHO MỘT MỤC ĐÍCH CỤ THỂ VÀ KHÔNG VI PHẠM. TRONG BẤT KỲ TRƯỜNG HỢP NÀO, CÁC TÁC GIẢ HOẶC CHỦ SỞ HỮU BẢN QUYỀN SẼ KHÔNG CHỊU TRÁCH NHIỆM ĐỐI VỚI BẤT KỲ KHIẾU NẠI, THIỆT HẠI HOẶC TRÁCH NHIỆM PHÁP LÝ NÀO, DÙ TRONG HỢP ĐỒNG, DO LỖI HAY CÁCH KHÁC, PHÁT SINH TỪ, NGOÀI HOẶC LIÊN QUAN ĐẾN PHẦN MỀM HOẶC VIỆC SỬ DỤNG HOẶC CÁC GIAO DỊCH KHÁC TRONG PHẦN MỀM.</string>
+    <string name="copyright_footer">© 2026 - 3CLNL</string>
 
     <string-array name="theme_values">
         <item>-1</item>
@@ -281,9 +322,28 @@
     </string-array>
     <string name="shortcut_add_schedule_short">Thêm lịch trình</string>
     <string name="shortcut_add_schedule_long">Thêm một lịch trình mới nhanh chóng</string>
+    <string name="shortcut_today_short">Hôm nay</string>
+    <string name="shortcut_today_long">Xem lịch trình hôm nay</string>
+    <string name="shortcut_calendar_short">Lịch</string>
+    <string name="shortcut_calendar_long">Mở giao diện lịch</string>
+    <string name="shortcut_search_short">Tìm kiếm</string>
+    <string name="shortcut_search_long">Tìm kiếm lịch trình</string>
+    <string name="shortcut_statistics_short">Thống kê</string>
+    <string name="shortcut_statistics_long">Xem thống kê</string>
+    <string name="shortcut_disabled">Lối tắt này hiện không khả dụng</string>
     <string name="select_color">Chọn màu sắc</string>
     <string name="select_icon">Chọn biểu tượng</string>
     <string name="upcoming_features">Tính năng sắp tới: Phân tích danh mục, Xu hướng hàng tuần</string>
+    <string name="view_mode_calendar">Chế độ lịch</string>
+    <string name="view_mode_timeline">Chế độ dòng thời gian</string>
+    <string name="switch_to_timeline">Chuyển sang dòng thời gian</string>
+    <string name="switch_to_calendar">Chuyển sang lịch</string>
+    <string name="drag_to_change_date">Nhấn giữ và kéo để đổi ngày</string>
+    <string name="date_changed">Đã chuyển lịch trình sang %s</string>
+    <string name="no_schedules_timeline">Không có lịch trình cho ngày này</string>
+    <string name="workmanager_midnight_update">Cập nhật nửa đêm hàng ngày</string>
+    <string name="workmanager_data_cleanup">Dọn dẹp dữ liệu hàng tuần</string>
+    <string name="workmanager_reschedule">Lên lịch lại nhắc nhở</string>
     <string name="priority">Mức độ ưu tiên</string>
     <string name="category">Danh mục</string>
     <string name="ok">OK</string>
@@ -293,6 +353,8 @@
     <string name="notification_reminder_msg">Bắt đầu sau %1$d phút</string>
     <string name="notification_pre_reminder_label">Nhắc nhở trước %1$d phút</string>
     <string name="reminder_minutes_before">%1$d phút trước</string>
+    <string name="reminder_hours_before">%1$d giờ trước</string>
+    <string name="reminder_days_before">%1$d ngày trước</string>
     <string name="notification_action_snooze">Nhắc lại (15ph)</string>
     <string name="notification_action_done">Hoàn thành</string>
     <string name="exact_alarm_permission_needed">Báo thức chính xác cần quyền truy cập để thông báo đúng giờ.</string>
@@ -325,4 +387,25 @@
         <item>Sáng</item>
         <item>Tối</item>
     </string-array>
+
+    <string name="time_allocation_analysis">Phân Tích Phân Bổ Thời Gian</string>
+    <string name="analyzing_time_usage">Phân tích cách bạn sử dụng thời gian theo danh mục</string>
+    <string name="no_time_data">Không có dữ liệu thời gian</string>
+    <string name="total_time_tracked">Tổng thời gian theo dõi: %dh %dm</string>
+
+    <string name="dismiss">Bỏ qua</string>
+    <string name="action_delete">Xóa</string>
+    <string name="clear_history">Xóa Lịch Sử Tìm Kiếm</string>
+    <string name="voice_search_prompt">Nói để tìm kiếm lịch trình</string>
+    <string name="search_history_empty">Không có lịch sử tìm kiếm</string>
+    <string name="schedule_title_placeholder">Tiêu đề lịch trình</string>
+    <string name="schedule_description_placeholder">Mô tả lịch trình</string>
+    <string name="all_subtasks_completed_msg">Tất cả công việc con đã hoàn thành. Bạn có muốn đánh dấu hoàn thành cho lịch trình này không?</string>
+    <string name="incomplete_subtasks_warning">Vẫn còn công việc con chưa hoàn thành. Bạn có chắc chắn muốn đánh dấu hoàn thành lịch trình này không?</string>
+    <string name="change_category">Thay đổi danh mục</string>
+    <string name="items_selected">Đã chọn %d mục</string>
+    <string name="sync_calendar_label">Đồng bộ với Lịch hệ thống</string>
+    <string name="sync_calendar_desc">Thêm lịch trình này vào ứng dụng Lịch của thiết bị</string>
+    <string name="special_day_label">Ngày đặc biệt</string>
+    <string name="special_day_desc">Đánh dấu đây là một ngày đặc biệt (lễ, kỷ niệm, v.v.)</string>
 </resources>

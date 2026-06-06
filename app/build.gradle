@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.example.schedulemanager'
+    namespace 'com.clnl.schedulemanager'
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.example.schedulemanager"
+        applicationId "com.clnl.schedulemanager"
         minSdk 28
         targetSdk 35
         versionCode 1
@@ -18,12 +18,14 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     buildFeatures {
         viewBinding true
+        buildConfig true
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
@@ -43,6 +45,10 @@ dependencies {
     implementation libs.glide
     implementation libs.lifecycle.viewmodel
     implementation libs.lifecycle.livedata
+    implementation libs.mlkit.entity.extraction
+    implementation libs.androidx.core.splashscreen
+    implementation libs.lottie
+    implementation libs.timber
     implementation 'com.github.prolificinteractive:material-calendarview:2.0.1'
     implementation 'com.jakewharton.threetenabp:threetenabp:1.4.7'
     implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0'

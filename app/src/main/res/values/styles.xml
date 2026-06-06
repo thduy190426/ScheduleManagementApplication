@@ -1,6 +1,7 @@
 <resources>
     <style name="Theme.ScheduleManager" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/white</item>
         <item name="colorPrimaryContainer">@color/primary_container</item>
         <item name="colorSecondary">@color/secondary</item>
         <item name="android:statusBarColor">@color/primary</item>
@@ -9,6 +10,12 @@
     <style name="Theme.ScheduleManager.NoActionBar" parent="Theme.ScheduleManager">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
+    </style>
+
+    <style name="Theme.App.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenBackground">#6750A4</item>
+        <item name="postSplashScreenTheme">@style/Theme.ScheduleManager.NoActionBar</item>
     </style>
 
     <style name="Theme.ScheduleManager.AppBarOverlay" parent="ThemeOverlay.Material3.Dark.ActionBar">
@@ -27,11 +34,10 @@
     </style>
 
     <style name="Theme.ScheduleManager.QuickAddDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="colorPrimary">@color/white</item>
-        <item name="colorOnSurface">@color/white</item>
-        <item name="android:textColorPrimary">@color/white</item>
-        <item name="android:textColorSecondary">#A0FFFFFF</item>
-        <item name="colorOutline">@color/white</item>
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
     </style>
 
     <style name="PriorityBadge">
@@ -60,5 +66,10 @@
     <style name="CalendarHeaderAppearance" parent="TextAppearance.Material3.TitleMedium">
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="ShapeAppearance.ScheduleManager.FAB" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
 </resources>

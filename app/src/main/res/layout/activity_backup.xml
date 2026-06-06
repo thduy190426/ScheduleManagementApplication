@@ -11,11 +11,11 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/primary"
+        android:background="?attr/colorPrimary"
         app:title="@string/nav_backup"
-        app:titleTextColor="@color/white"
+        app:titleTextColor="?attr/colorOnPrimary"
         app:navigationIcon="?attr/homeAsUpIndicator"
-        app:navigationIconTint="@color/white" />
+        app:navigationIconTint="?attr/colorOnPrimary" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -40,12 +40,14 @@
                 android:padding="24dp"
                 android:gravity="center">
 
-                <ImageView
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:src="@android:drawable/ic_menu_save"
-                    app:tint="@color/primary"
-                    android:layout_marginBottom="16dp"/>
+                <com.airbnb.lottie.LottieAnimationView
+                    android:id="@+id/lottieBackup"
+                    android:layout_width="140dp"
+                    android:layout_height="140dp"
+                    android:layout_marginBottom="16dp"
+                    app:lottie_autoPlay="true"
+                    app:lottie_loop="true"
+                    app:lottie_rawRes="@raw/backup_anim" />
 
                 <TextView
                     android:id="@+id/tvLastBackup"
