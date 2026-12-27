@@ -4,6 +4,7 @@ ScheduleManager là ứng dụng Android quản lý lịch trình và công vi�
 
 ## Mục lục
 
+- [Ảnh màn hình](#ảnh-màn-hình)
 - [Tính năng](#tính-năng)
 - [Công nghệ sử dụng](#công-nghệ-sử-dụng)
 - [Kiến trúc](#kiến-trúc)
@@ -14,6 +15,12 @@ ScheduleManager là ứng dụng Android quản lý lịch trình và công vi�
 - [Đóng góp](#đóng-góp)
 - [Changelog](#changelog)
 - [Giấy phép và liên hệ](#giấy-phép-và-liên-hệ)
+
+## Ảnh màn hình
+
+| Quản lý lịch trình | Thống kê | Sao lưu | Cài đặt |
+|:---:|:---:|:---:|:---:|
+| <img src="image/ScheduleManagement.jpg" alt="Màn hình quản lý lịch trình" width="200"> | <img src="image/Statistics.jpg" alt="Màn hình thống kê" width="200"> | <img src="image/Backup.jpg" alt="Màn hình sao lưu" width="200"> | <img src="image/Settings.jpg" alt="Màn hình cài đặt" width="200"> |
 
 ## Tính năng
 
